@@ -1,0 +1,217 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { BarChart3, CalendarDays, ChevronLeft, ExternalLink, Eye, FolderOpen, Pencil } from "lucide-react";
+import { requireStaff } from "@/lib/auth";
+import { getI18n } from "@/lib/i18n/server";
+import { fmt, formatDate, formatMoney } from "@/lib/i18n/config";
+import { getActivity, getClient, getInternalNotes, getLastSignIns, listStaff, loginsOf, teamOf } from "@/lib/data";
+import { Avatar, Badge, ButtonLink, Card, CardHeader, DefinitionList, Tabs } from "@/components/ui";
+import { ActivityFeed, ClientLogo, StatusBadge, clientName } from "@/components/app/bits";
+import { NotesForm } from "./notes-form";
+import { AccessPanel } from "./access-panel";
+
+export async function generateMetadata({ params }: PageProps<"/clients/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const client = await getClient(id);
+  return { title: client?.name ?? "—" };
+}
+
+export default async function ClientPage({ params, searchParams }: PageProps<"/clients/[id]">) {
+  const user = await requireStaff();
+  const { id } = await params;
+  const sp = await searchParams;
+  const client = await getClient(id);
+  if (!client) notFound();
+
+  const { locale, t } = await getI18n();
+  const tab = sp.tab === "access" || sp.tab === "activity" ? sp.tab : "overview";
+  const team = teamOf(client);
+  const logins = loginsOf(client);
+  const isAdmin = user.role === "admin";
+  const dash = <span className="text-subtle">—</span>;
+
+  const base = `/clients/${client.id}`;
+  const website = client.website && /^https?:\/\//.test(client.website) ? client.website : null;
+
+  return (
+    <>
+      <Link href="/clients" className="mb-4 inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-ink">
+        <ChevronLeft size={14} className="rtl:rotate-180" />
+        {t.clients.title}
+      </Link>
+
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-4">
+          <ClientLogo client={client} size={56} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate text-2xl font-extrabold tracking-tight">{clientName(client, locale)}</h1>
+              <StatusBadge status={client.status} t={t} />
+            </div>
+            <p className="mt-1 text-sm text-muted">
+              {[client.industry, fmt(t.clients.createdOn, { date: formatDate(client.created_at, locale) })].filter(Boolean).join(" · ")}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink href={`/portal?client=${client.id}`} variant="secondary">
+            <Eye size={16} />
+            {t.clientPage.previewPortal}
+          </ButtonLink>
+          <ButtonLink href={`${base}/edit`} variant="dark">
+            <Pencil size={15} />
+            {t.common.edit}
+          </ButtonLink>
+        </div>
+      </div>
+
+      <Tabs
+        items={[
+          { href: base, label: t.clientPage.tabOverview, active: tab === "overview" },
+          { href: `${base}?tab=access`, label: t.clientPage.tabAccess, active: tab === "access", count: team.length + logins.length },
+          { href: `${base}?tab=activity`, label: t.clientPage.tabActivity, active: tab === "activity" },
+        ]}
+      />
+
+      {tab === "overview" && <Overview />}
+      {tab === "access" && <Access />}
+      {tab === "activity" && <ActivityTab />}
+    </>
+  );
+
+  async function Overview() {
+    const [notes, activity] = await Promise.all([getInternalNotes(client!.id), getActivity({ clientId: client!.id, limit: 6 })]);
+    const c = client!;
+    return (
+      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title={t.clientPage.details} />
+            <div className="p-5">
+              <DefinitionList
+                items={[
+                  { label: t.clients.name, value: c.name },
+                  { label: t.clients.nameAr, value: c.name_ar || dash },
+                  { label: t.clients.industry, value: c.industry || dash },
+                  {
+                    label: t.clients.website,
+                    value: website ? (
+                      <a href={website} target="_blank" rel="noreferrer" className="ltr-text inline-flex items-center gap-1 hover:text-brand">
+                        {website.replace(/^https?:\/\//, "")}
+                        <ExternalLink size={12} />
+                      </a>
+                    ) : (
+                      dash
+                    ),
+                  },
+                  { label: t.clients.contractStart, value: c.contract_start ? formatDate(c.contract_start, locale) : dash },
+                  { label: t.clients.monthlyBudget, value: formatMoney(c.monthly_budget, c.currency, locale) || dash },
+                  { label: t.clients.contactName, value: c.contact_name || dash },
+                  {
+                    label: t.clients.contactEmail,
+                    value: c.contact_email ? <span className="ltr-text">{c.contact_email}</span> : dash,
+                  },
+                  { label: t.clients.contactPhone, value: c.contact_phone ? <span className="ltr-text">{c.contact_phone}</span> : dash },
+                ]}
+              />
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader title={t.clientPage.internalNotes} description={t.clientPage.internalNotesHint} />
+            <NotesForm clientId={c.id} notes={notes?.notes ?? ""} />
+          </Card>
+
+          <Card>
+            <CardHeader title={t.clientPage.upcoming} />
+            <ul className="grid gap-3 p-5 sm:grid-cols-3">
+              {[
+                { icon: CalendarDays, label: t.clientPage.upcomingContent },
+                { icon: BarChart3, label: t.clientPage.upcomingReports },
+                { icon: FolderOpen, label: t.clientPage.upcomingFiles },
+              ].map(({ icon: Icon, label }) => (
+                <li key={label} className="rounded-xl border border-dashed border-line p-4">
+                  <Icon size={18} className="text-brand" />
+                  <p className="mt-2 text-sm font-medium">{label}</p>
+                  <Badge className="mt-2">{t.common.comingSoon}</Badge>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader
+              title={t.clientPage.assignedTeam}
+              action={
+                <Link href={`${base}?tab=access`} className="text-xs font-semibold text-muted hover:text-brand">
+                  {t.common.edit}
+                </Link>
+              }
+            />
+            {team.length === 0 ? (
+              <p className="p-5 text-sm text-muted">{t.clientPage.noTeam}</p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {team.map((m) => (
+                  <li key={m.user_id} className="flex items-center gap-3 px-5 py-3">
+                    <Avatar name={m.profile?.full_name ?? "?"} size={34} color={m.is_lead ? "#E31B22" : "#111111"} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{m.profile?.full_name}</p>
+                      <p className="truncate text-xs text-muted">{m.profile?.job_title || t.roles[m.profile?.role ?? "team"]}</p>
+                    </div>
+                    {m.is_lead && <Badge tone="red">{t.clientPage.lead}</Badge>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card>
+            <CardHeader
+              title={t.dashboard.recentActivity}
+              action={
+                <Link href={`${base}?tab=activity`} className="text-xs font-semibold text-muted hover:text-brand">
+                  {t.common.viewAll}
+                </Link>
+              }
+            />
+            <ActivityFeed entries={activity} t={t} locale={locale} markInternal emptyText={t.dashboard.noActivity} />
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  async function Access() {
+    const [staff, lastSignIns] = await Promise.all([
+      isAdmin ? listStaff() : Promise.resolve([]),
+      isAdmin ? getLastSignIns() : Promise.resolve({} as Record<string, string | null>),
+    ]);
+    const assignedIds = new Set(team.map((m) => m.user_id));
+    const available = staff.filter((s) => s.is_active && !assignedIds.has(s.id)).map((s) => ({ id: s.id, full_name: s.full_name, role: s.role }));
+    return (
+      <AccessPanel
+        clientId={client!.id}
+        isAdmin={isAdmin}
+        team={team}
+        logins={logins}
+        available={available}
+        lastSignIns={lastSignIns}
+        loginDomain={process.env.PORTAL_LOGIN_EMAIL_DOMAIN || "users.red-indicator.com"}
+      />
+    );
+  }
+
+  async function ActivityTab() {
+    const activity = await getActivity({ clientId: client!.id, limit: 100 });
+    return (
+      <Card>
+        <CardHeader title={t.clientPage.tabActivity} />
+        <ActivityFeed entries={activity} t={t} locale={locale} markInternal emptyText={t.dashboard.noActivity} />
+      </Card>
+    );
+  }
+}

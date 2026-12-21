@@ -1,0 +1,159 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { BarChart3, CalendarCheck2, CalendarDays, Eye, Wallet } from "lucide-react";
+import { requireUser } from "@/lib/auth";
+import { getI18n } from "@/lib/i18n/server";
+import { fmt, formatDate, formatMoney } from "@/lib/i18n/config";
+import { getActivity, getClient, listMyClients, teamOf } from "@/lib/data";
+import { Avatar, Badge, ButtonLink, Card, CardHeader, EmptyState } from "@/components/ui";
+import { ActivityFeed, ClientLogo, StatusBadge, clientName } from "@/components/app/bits";
+import { cn } from "@/lib/cn";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getI18n();
+  return { title: t.nav.home };
+}
+
+export default async function PortalPage({ searchParams }: PageProps<"/portal">) {
+  const user = await requireUser();
+  const { locale, t } = await getI18n();
+  const sp = await searchParams;
+  const requested = typeof sp.client === "string" ? sp.client : undefined;
+  const isPreview = user.role !== "client";
+
+  // Staff can open any client they have access to, as a preview.
+  if (isPreview && !requested) notFound();
+
+  const myClients = isPreview ? [] : await listMyClients();
+  const clientId = requested ?? myClients[0]?.id;
+  if (!clientId) {
+    return (
+      <Card>
+        <EmptyState title={t.portal.noClient} />
+      </Card>
+    );
+  }
+
+  const client = await getClient(clientId);
+  if (!client) notFound();
+  const team = teamOf(client);
+  // Preview shows exactly what the client sees: only client-visible updates.
+  const updates = await getActivity({ clientId: client.id, limit: 20, clientVisibleOnly: true });
+  const firstName = (user.full_name || "").split(" ")[0];
+
+  return (
+    <>
+      {isPreview && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-ink px-4 py-3 text-sm text-white">
+          <span className="flex items-center gap-2">
+            <Eye size={16} className="text-brand" />
+            {t.portal.previewBanner}
+          </span>
+          <ButtonLink href={`/clients/${client.id}`} size="sm" variant="secondary">
+            {t.portal.exitPreview}
+          </ButtonLink>
+        </div>
+      )}
+
+      {myClients.length > 1 && (
+        <div className="mb-6 flex flex-wrap gap-2">
+          {myClients.map((c) => (
+            <Link
+              key={c.id}
+              href={`/portal?client=${c.id}`}
+              className={cn(
+                "flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold",
+                c.id === client.id ? "border-ink bg-ink text-white" : "border-line bg-panel hover:bg-canvas",
+              )}
+            >
+              <ClientLogo client={c} size={20} />
+              {clientName(c, locale)}
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <section className="relative mb-6 overflow-hidden rounded-[var(--radius-card)] bg-ink p-6 text-white sm:p-8">
+        <div aria-hidden className="pointer-events-none absolute -end-24 -top-24 size-72 rounded-full bg-brand opacity-25 blur-3xl" />
+        <div className="relative flex flex-wrap items-center gap-5">
+          <ClientLogo client={client} size={64} />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm text-white/60">{fmt(t.portal.welcome, { name: isPreview ? clientName(client, locale) : firstName })}</p>
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">{clientName(client, locale)}</h1>
+            <p className="mt-2 max-w-xl text-sm text-white/60">{t.portal.subtitle}</p>
+          </div>
+        </div>
+      </section>
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <Card className="p-5">
+          <p className="text-xs text-muted">{t.portal.accountStatus}</p>
+          <div className="mt-3">
+            <StatusBadge status={client.status} t={t} />
+          </div>
+        </Card>
+        <Card className="p-5">
+          <p className="flex items-center gap-1.5 text-xs text-muted">
+            <CalendarCheck2 size={14} />
+            {t.portal.since}
+          </p>
+          <p className="mt-2 text-lg font-bold">{formatDate(client.contract_start ?? client.created_at, locale)}</p>
+        </Card>
+        <Card className="p-5">
+          <p className="flex items-center gap-1.5 text-xs text-muted">
+            <Wallet size={14} />
+            {t.portal.budget}
+          </p>
+          <p className="mt-2 text-lg font-bold tabular-nums">{formatMoney(client.monthly_budget, client.currency, locale) || "—"}</p>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[
+              { icon: CalendarDays, title: t.nav.content, text: t.portal.contentSoon },
+              { icon: BarChart3, title: t.nav.reports, text: t.portal.reportsSoon },
+            ].map(({ icon: Icon, title, text }) => (
+              <Card key={title} className="p-5">
+                <div className="flex items-center justify-between">
+                  <span className="grid size-9 place-items-center rounded-lg bg-brand-soft text-brand">
+                    <Icon size={18} />
+                  </span>
+                  <Badge>{t.common.comingSoon}</Badge>
+                </div>
+                <p className="mt-4 font-bold">{title}</p>
+                <p className="mt-1 text-sm text-muted">{text}</p>
+              </Card>
+            ))}
+          </div>
+
+          <Card>
+            <CardHeader title={t.portal.updates} />
+            <ActivityFeed entries={updates} t={t} locale={locale} emptyText={t.portal.noUpdates} />
+          </Card>
+        </div>
+
+        <Card className="self-start">
+          <CardHeader title={t.portal.yourTeam} />
+          {team.length === 0 ? (
+            <p className="p-5 text-sm text-muted">{t.clientPage.noTeam}</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {team.map((m) => (
+                <li key={m.user_id} className="flex items-center gap-3 px-5 py-3.5">
+                  <Avatar name={m.profile?.full_name ?? "?"} size={40} color={m.is_lead ? "#E31B22" : "#111111"} src={m.profile?.avatar_url} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{m.profile?.full_name}</p>
+                    <p className="truncate text-xs text-muted">{m.is_lead ? t.clientPage.lead : m.profile?.job_title || t.roles.team}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </>
+  );
+}

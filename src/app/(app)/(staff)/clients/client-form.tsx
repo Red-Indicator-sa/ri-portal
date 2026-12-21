@@ -1,0 +1,117 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { Card, CardHeader, Field, Input, Select, ButtonLink } from "@/components/ui";
+import { FormMessage, SubmitButton } from "@/components/ui/client";
+import { useI18n } from "@/lib/i18n/client";
+import { CLIENT_STATUSES, type Client, type FormState } from "@/lib/types";
+
+type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
+
+export function ClientForm({ action, client, cancelHref }: { action: Action; client?: Client; cancelHref: string }) {
+  const { t } = useI18n();
+  const [state, formAction] = useActionState(action, null);
+  const [color, setColor] = useState(client?.brand_color ?? "#111111");
+  const err = (k: string) => (state?.fieldErrors?.[k] ? state.error : undefined);
+
+  return (
+    <form action={formAction} className="space-y-6">
+      {client && <input type="hidden" name="id" value={client.id} />}
+
+      <Card>
+        <CardHeader title={t.clients.sectionBasics} />
+        <div className="grid gap-5 p-5 sm:grid-cols-2">
+          <Field label={t.clients.name} htmlFor="name" error={err("name")}>
+            <Input id="name" name="name" required defaultValue={client?.name} dir="ltr" />
+          </Field>
+          <Field label={t.clients.nameAr} htmlFor="name_ar" optional={t.common.optional}>
+            <Input id="name_ar" name="name_ar" defaultValue={client?.name_ar ?? ""} dir="rtl" />
+          </Field>
+          <Field label={t.clients.industry} htmlFor="industry" optional={t.common.optional}>
+            <Input id="industry" name="industry" defaultValue={client?.industry ?? ""} />
+          </Field>
+          <Field label={t.clients.status} htmlFor="status">
+            <Select id="status" name="status" defaultValue={client?.status ?? "onboarding"}>
+              {CLIENT_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {t.status[s]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t.clients.website} htmlFor="website" optional={t.common.optional}>
+            <Input id="website" name="website" type="url" placeholder="https://" defaultValue={client?.website ?? ""} dir="ltr" />
+          </Field>
+          <Field label={t.clients.logoUrl} htmlFor="logo_url" optional={t.common.optional} error={err("logo_url")}>
+            <Input id="logo_url" name="logo_url" type="url" placeholder="https://" defaultValue={client?.logo_url ?? ""} dir="ltr" />
+          </Field>
+          <Field label={t.clients.brandColor} htmlFor="brand_color_picker" optional={t.common.optional}>
+            <div className="flex gap-2">
+              <Input
+                id="brand_color_picker"
+                type="color"
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+                className="w-14 cursor-pointer"
+              />
+              <Input name="brand_color" value={color} onChange={(e) => setColor(e.target.value)} dir="ltr" className="ltr-text" />
+            </div>
+          </Field>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title={t.clients.sectionContract} />
+        <div className="grid gap-5 p-5 sm:grid-cols-3">
+          <Field label={t.clients.contractStart} htmlFor="contract_start" optional={t.common.optional}>
+            <Input id="contract_start" name="contract_start" type="date" defaultValue={client?.contract_start ?? ""} />
+          </Field>
+          <Field label={t.clients.monthlyBudget} htmlFor="monthly_budget" optional={t.common.optional}>
+            <Input
+              id="monthly_budget"
+              name="monthly_budget"
+              type="number"
+              min="0"
+              step="1"
+              inputMode="numeric"
+              defaultValue={client?.monthly_budget ?? ""}
+              dir="ltr"
+            />
+          </Field>
+          <Field label={t.clients.currency} htmlFor="currency">
+            <Select id="currency" name="currency" defaultValue={client?.currency ?? "SAR"}>
+              {["SAR", "EGP", "AED", "KWD", "QAR", "USD", "EUR"].map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title={t.clients.sectionContact} />
+        <div className="grid gap-5 p-5 sm:grid-cols-3">
+          <Field label={t.clients.contactName} htmlFor="contact_name" optional={t.common.optional}>
+            <Input id="contact_name" name="contact_name" defaultValue={client?.contact_name ?? ""} />
+          </Field>
+          <Field label={t.clients.contactEmail} htmlFor="contact_email" optional={t.common.optional}>
+            <Input id="contact_email" name="contact_email" type="email" defaultValue={client?.contact_email ?? ""} dir="ltr" />
+          </Field>
+          <Field label={t.clients.contactPhone} htmlFor="contact_phone" optional={t.common.optional}>
+            <Input id="contact_phone" name="contact_phone" type="tel" defaultValue={client?.contact_phone ?? ""} dir="ltr" />
+          </Field>
+        </div>
+      </Card>
+
+      <FormMessage state={state} />
+      <div className="flex justify-end gap-2">
+        <ButtonLink href={cancelHref} variant="secondary">
+          {t.common.cancel}
+        </ButtonLink>
+        <SubmitButton pendingLabel={t.common.saving}>{client ? t.common.save : t.common.create}</SubmitButton>
+      </div>
+    </form>
+  );
+}
