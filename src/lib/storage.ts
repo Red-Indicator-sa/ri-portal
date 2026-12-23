@@ -61,3 +61,16 @@ export async function removeObjects(paths: string[]) {
   const { error } = await createAdminClient().storage.from(MEDIA_BUCKET).remove(paths);
   if (error) console.error("storage remove failed", error);
 }
+
+export function contractFilePath(clientId: string, fileName: string) {
+  return `${clientId}/contracts/${objectName(fileName)}`;
+}
+
+/** Reads a stored object back and returns its size and SHA-256 (hex). */
+export async function objectFingerprint(path: string) {
+  const { data, error } = await createAdminClient().storage.from(MEDIA_BUCKET).download(path);
+  if (error || !data) return null;
+  const bytes = new Uint8Array(await data.arrayBuffer());
+  const { createHash } = await import("node:crypto");
+  return { size: bytes.byteLength, sha256: createHash("sha256").update(bytes).digest("hex") };
+}

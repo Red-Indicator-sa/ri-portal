@@ -5,6 +5,8 @@ import { resolvePortalClient } from "@/lib/portal";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
 import { Uploader } from "@/components/content/uploader";
 import { FilesTable } from "@/components/content/files-table";
+import { listContracts } from "@/lib/contracts";
+import { ContractsCard } from "@/components/contracts/contracts-card";
 import { PreviewBanner } from "@/components/portal/preview-banner";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,11 +25,16 @@ export default async function PortalFilesPage({ searchParams }: PageProps<"/port
     );
   }
   // Staff previews list only what the client can see.
-  const files = await listFiles(client.id, { sharedOnly: true });
+  const [files, contracts] = await Promise.all([listFiles(client.id, { sharedOnly: true }), listContracts(client.id)]);
   return (
     <>
       {isPreview && <PreviewBanner t={t} backHref={`/clients/${client.id}?tab=files`} />}
       <PageHeader title={t.files.title} description={t.files.subtitle} />
+      {contracts.length > 0 && (
+        <div className="mb-6">
+          <ContractsCard clientId={client.id} contracts={contracts} t={t} locale={locale} canAcknowledge={!isPreview} />
+        </div>
+      )}
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <Card className="self-start">
           <FilesTable files={files} t={t} locale={locale} manage={false} emptyText={t.files.emptyClient} myId={isPreview ? undefined : user.id} />

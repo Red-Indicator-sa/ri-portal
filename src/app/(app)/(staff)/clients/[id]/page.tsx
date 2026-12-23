@@ -19,6 +19,8 @@ import { ReportImporter } from "@/components/reports/importer";
 import { ImportsList } from "@/components/reports/imports-list";
 import { listImports } from "@/lib/reports/data";
 import { dashboardHref, loadDashboard, platformHref, type PlatformTab } from "@/lib/reports/view";
+import { listContracts } from "@/lib/contracts";
+import { ContractsCard } from "@/components/contracts/contracts-card";
 import { NotesForm } from "./notes-form";
 import { AccessPanel } from "./access-panel";
 
@@ -103,12 +105,14 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
   );
 
   async function Overview() {
-    const [notes, activity, counts] = await Promise.all([
+    const [notes, activity, counts, contracts] = await Promise.all([
       getInternalNotes(client!.id),
       getActivity({ clientId: client!.id, limit: 6 }),
       postCounts(client!.id),
+      listContracts(client!.id),
     ]);
     const c = client!;
+    const canEdit = isAdmin || c.client_members.some((m) => m.user_id === user.id);
     return (
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">
@@ -181,6 +185,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
         </div>
 
         <div className="space-y-6">
+          <ContractsCard clientId={c.id} contracts={contracts} t={t} locale={locale} canAdd={canEdit} canDelete={Boolean(user.is_owner)} />
           <Card>
             <CardHeader
               title={t.clientPage.assignedTeam}
