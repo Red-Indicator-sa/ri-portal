@@ -36,18 +36,17 @@ function itemsFor(role: Role): Item[] {
   if (role === "client") {
     return [
       { key: "home", href: "/portal" },
-      { key: "content", soon: true },
+      { key: "content", href: "/portal/content" },
       { key: "reports", soon: true },
-      { key: "files", soon: true },
+      { key: "files", href: "/portal/files" },
     ];
   }
   return [
     { key: "dashboard", href: "/dashboard" },
     { key: "clients", href: "/clients" },
     ...(role === "admin" ? [{ key: "team", href: "/team" } as Item] : []),
-    { key: "content", soon: true },
+    { key: "content", href: "/content" },
     { key: "reports", soon: true },
-    { key: "files", soon: true },
   ];
 }
 
@@ -74,7 +73,8 @@ export function NavLinks({ role, onNavigate }: { role: Role; onNavigate?: () => 
             </span>
           );
         }
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        // "/portal" is the parent of the other portal pages: match it exactly.
+        const active = pathname === item.href || (item.href !== "/portal" && pathname.startsWith(`${item.href}/`));
         return (
           <Link
             key={item.key}

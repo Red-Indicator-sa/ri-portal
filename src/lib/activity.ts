@@ -22,8 +22,12 @@ export function describeActivity(entry: ActivityEntry, t: Dictionary): string {
       return fmt(meta.role === "client" ? t.activity["member.removed.client"] : t.activity["member.removed.team"], { name });
     case "notes.updated":
       return t.activity["notes.updated"];
-    default:
+    default: {
+      const template = (t.activity as Record<string, string>)[entry.action];
+      const title = `\u2068${String(meta.title ?? "")}\u2069`;
+      if (template) return fmt(template, { title });
       return typeof meta.title === "string" ? meta.title : t.activity.unknown;
+    }
   }
 }
 
@@ -31,5 +35,7 @@ export function activityTone(action: string): "red" | "green" | "neutral" | "blu
   if (action.startsWith("client.created")) return "red";
   if (action.startsWith("member.added")) return "green";
   if (action.startsWith("client.status")) return "blue";
+  if (action === "post.approved") return "green";
+  if (action === "post.changes_requested") return "red";
   return "neutral";
 }

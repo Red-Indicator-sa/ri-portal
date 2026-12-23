@@ -1,3 +1,5 @@
+import { APP_TIMEZONE } from "@/lib/time";
+
 export const LOCALES = ["ar", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "ar";
@@ -26,6 +28,7 @@ export function formatDate(value: string | Date | null | undefined, locale: Loca
   if (!value) return "";
   const d = typeof value === "string" ? new Date(value) : value;
   return new Intl.DateTimeFormat(intlLocale(locale), {
+    timeZone: APP_TIMEZONE,
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -52,4 +55,46 @@ export function formatMoney(amount: number | string | null | undefined, currency
     currency,
     maximumFractionDigits: 0,
   }).format(Number(amount));
+}
+
+export function formatTime(value: string | Date, locale: Locale) {
+  const d = typeof value === "string" ? new Date(value) : value;
+  return new Intl.DateTimeFormat(intlLocale(locale), { timeZone: APP_TIMEZONE, hour: "numeric", minute: "2-digit" }).format(d);
+}
+
+/** Full date with weekday, e.g. "Thursday, 25 Dec 2026, 6:30 PM". */
+export function formatLongDate(value: string | Date, locale: Locale, withTime = true) {
+  const d = typeof value === "string" ? new Date(value) : value;
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    timeZone: APP_TIMEZONE,
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    ...(withTime ? { hour: "numeric", minute: "2-digit" } : {}),
+  }).format(d);
+}
+
+/** "December 2026" for a "2026-12" month key. */
+export function formatMonth(month: string, locale: Locale) {
+  const [y, m] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat(intlLocale(locale), { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(Date.UTC(y, m - 1, 15)));
+}
+
+/** Short weekday names starting on Sunday. */
+export function weekdayNames(locale: Locale) {
+  const f = new Intl.DateTimeFormat(intlLocale(locale), { timeZone: "UTC", weekday: "short" });
+  return Array.from({ length: 7 }, (_, i) => f.format(new Date(Date.UTC(2026, 0, 4 + i))));
+}
+
+export function formatBytes(bytes: number, locale: Locale) {
+  const units = locale === "ar" ? ["بايت", "ك.ب", "م.ب", "ج.ب"] : ["B", "KB", "MB", "GB"];
+  let n = bytes;
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  const num = new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: i === 0 ? 0 : 1 }).format(n);
+  return `${num} ${units[i]}`;
 }

@@ -1,13 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BarChart3, CalendarDays, ChevronLeft, ExternalLink, Eye, FolderOpen, Pencil } from "lucide-react";
+import { BarChart3, CalendarDays, ChevronLeft, ExternalLink, Eye, Pencil, Plus } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { getI18n } from "@/lib/i18n/server";
 import { fmt, formatDate, formatMoney } from "@/lib/i18n/config";
 import { getActivity, getClient, getInternalNotes, getLastSignIns, listStaff, loginsOf, teamOf } from "@/lib/data";
 import { Avatar, Badge, ButtonLink, Card, CardHeader, DefinitionList, Tabs } from "@/components/ui";
 import { ActivityFeed, ClientLogo, StatusBadge, clientName } from "@/components/app/bits";
+import { listFiles, listPosts, postCounts, withCovers } from "@/lib/content";
+import { monthKey, monthRange } from "@/lib/time";
+import { EmptyState } from "@/components/ui";
+import { MonthCalendar, PostRow, StatusLegend } from "@/components/content/bits";
+import { FilesTable } from "@/components/content/files-table";
+import { Uploader } from "@/components/content/uploader";
 import { NotesForm } from "./notes-form";
 import { AccessPanel } from "./access-panel";
 
@@ -25,7 +31,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
   if (!client) notFound();
 
   const { locale, t } = await getI18n();
-  const tab = sp.tab === "access" || sp.tab === "activity" ? sp.tab : "overview";
+  const tab = (["access", "activity", "content", "files"] as const).find((x) => x === sp.tab) ?? "overview";
   const team = teamOf(client);
   const logins = loginsOf(client);
   const isAdmin = user.role === "admin";
@@ -69,6 +75,8 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
       <Tabs
         items={[
           { href: base, label: t.clientPage.tabOverview, active: tab === "overview" },
+          { href: `${base}?tab=content`, label: t.clientPage.tabContent, active: tab === "content" },
+          { href: `${base}?tab=files`, label: t.clientPage.tabFiles, active: tab === "files" },
           { href: `${base}?tab=access`, label: t.clientPage.tabAccess, active: tab === "access", count: team.length + logins.length },
           { href: `${base}?tab=activity`, label: t.clientPage.tabActivity, active: tab === "activity" },
         ]}
@@ -77,11 +85,17 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
       {tab === "overview" && <Overview />}
       {tab === "access" && <Access />}
       {tab === "activity" && <ActivityTab />}
+      {tab === "content" && <ContentTab />}
+      {tab === "files" && <FilesTab />}
     </>
   );
 
   async function Overview() {
-    const [notes, activity] = await Promise.all([getInternalNotes(client!.id), getActivity({ clientId: client!.id, limit: 6 })]);
+    const [notes, activity, counts] = await Promise.all([
+      getInternalNotes(client!.id),
+      getActivity({ clientId: client!.id, limit: 6 }),
+      postCounts(client!.id),
+    ]);
     const c = client!;
     return (
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
@@ -124,20 +138,34 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
           </Card>
 
           <Card>
-            <CardHeader title={t.clientPage.upcoming} />
-            <ul className="grid gap-3 p-5 sm:grid-cols-3">
-              {[
-                { icon: CalendarDays, label: t.clientPage.upcomingContent },
-                { icon: BarChart3, label: t.clientPage.upcomingReports },
-                { icon: FolderOpen, label: t.clientPage.upcomingFiles },
-              ].map(({ icon: Icon, label }) => (
-                <li key={label} className="rounded-xl border border-dashed border-line p-4">
-                  <Icon size={18} className="text-brand" />
-                  <p className="mt-2 text-sm font-medium">{label}</p>
-                  <Badge className="mt-2">{t.common.comingSoon}</Badge>
-                </li>
+            <CardHeader
+              title={t.content.title}
+              action={
+                <Link href={`${base}?tab=content`} className="text-xs font-semibold text-muted hover:text-brand">
+                  {t.common.viewAll}
+                </Link>
+              }
+            />
+            <div className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-4">
+              {(
+                [
+                  ["pending_review", t.content.awaitingClient],
+                  ["changes_requested", t.content.changesRequested],
+                  ["approved", t.postStatus.approved],
+                  ["published", t.postStatus.published],
+                ] as const
+              ).map(([k, label]) => (
+                <div key={k} className="rounded-xl bg-canvas p-3">
+                  <p className="text-xs text-muted">{label}</p>
+                  <p className="mt-1 text-xl font-extrabold tabular-nums">{counts[k]}</p>
+                </div>
               ))}
-            </ul>
+            </div>
+            <div className="flex items-center gap-2 border-t border-line px-5 py-3 text-xs text-muted">
+              <BarChart3 size={14} className="text-brand" />
+              {t.clientPage.upcomingReports}
+              <Badge>{t.common.comingSoon}</Badge>
+            </div>
           </Card>
         </div>
 
@@ -212,6 +240,65 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
         <CardHeader title={t.clientPage.tabActivity} />
         <ActivityFeed entries={activity} t={t} locale={locale} markInternal emptyText={t.dashboard.noActivity} />
       </Card>
+    );
+  }
+
+  async function ContentTab() {
+    const month = monthKey(typeof sp.month === "string" ? sp.month : null);
+    const posts = await listPosts({ clientId: client!.id, ...monthRange(month) });
+    const unscheduled = await withCovers(posts.filter((p) => !p.scheduled_at));
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <StatusLegend t={t} />
+          <ButtonLink href={`${base}/content/new`}>
+            <Plus size={16} />
+            {t.content.newPost}
+          </ButtonLink>
+        </div>
+        <Card className="overflow-hidden">
+          <MonthCalendar
+            month={month}
+            posts={posts}
+            t={t}
+            locale={locale}
+            hrefForPost={(id) => `/content/${id}`}
+            hrefForMonth={(m) => `${base}?tab=content&month=${m}`}
+          />
+        </Card>
+        {(unscheduled.length > 0 || posts.length === 0) && (
+          <Card>
+            <CardHeader title={t.content.unscheduled} />
+            {unscheduled.length === 0 ? (
+              <EmptyState icon={<CalendarDays size={20} />} title={t.content.noPosts} hint={t.content.noPostsHint} />
+            ) : (
+              <div className="divide-y divide-line">
+                {unscheduled.map((p) => (
+                  <PostRow key={p.id} post={p} href={`/content/${p.id}`} t={t} locale={locale} />
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
+      </div>
+    );
+  }
+
+  async function FilesTab() {
+    const files = await listFiles(client!.id);
+    return (
+      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        <Card className="self-start">
+          <CardHeader title={t.files.title} description={t.files.staffSubtitle} />
+          <FilesTable files={files} t={t} locale={locale} manage emptyText={t.files.empty} emptyHint={t.files.emptyHint} />
+        </Card>
+        <Card className="self-start">
+          <CardHeader title={t.files.upload} />
+          <div className="p-4">
+            <Uploader kind="file" clientId={client!.id} />
+          </div>
+        </Card>
+      </div>
     );
   }
 }

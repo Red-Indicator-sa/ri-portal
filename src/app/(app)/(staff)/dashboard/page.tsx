@@ -7,6 +7,8 @@ import { fmt } from "@/lib/i18n/config";
 import { getActivity, getDashboardStats, listClients, teamOf } from "@/lib/data";
 import { ButtonLink, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
 import { ActivityFeed, ClientLogo, StatusBadge, clientName } from "@/components/app/bits";
+import { listPosts, withCovers } from "@/lib/content";
+import { PostRow } from "@/components/content/bits";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -28,10 +30,11 @@ function Stat({ label, value, icon }: { label: string; value: number; icon: Reac
 export default async function DashboardPage() {
   const user = await requireStaff();
   const { locale, t } = await getI18n();
-  const [stats, activity, clients] = await Promise.all([
+  const [stats, activity, clients, attention] = await Promise.all([
     getDashboardStats(),
     getActivity({ limit: 12 }),
     listClients(),
+    listPosts({ statuses: ["changes_requested"], limit: 8 }).then(withCovers),
   ]);
 
   // Team members see their own clients; admins see the ones they lead first.
@@ -63,6 +66,24 @@ export default async function DashboardPage() {
         <Stat label={t.dashboard.teamMembers} value={stats.staff} icon={<Users size={16} />} />
         <Stat label={t.dashboard.clientUsers} value={stats.clientUsers} icon={<UserRound size={16} />} />
       </div>
+
+      {attention.length > 0 && (
+        <Card className="mb-6 border-red-200">
+          <CardHeader
+            title={`${t.content.needsAttention} · ${t.content.changesRequested}`}
+            action={
+              <Link href="/content" className="text-xs font-semibold text-muted hover:text-brand">
+                {t.common.viewAll}
+              </Link>
+            }
+          />
+          <div className="divide-y divide-line">
+            {attention.map((p) => (
+              <PostRow key={p.id} post={p} href={`/content/${p.id}`} t={t} locale={locale} showClient />
+            ))}
+          </div>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1.15fr]">
         <Card>

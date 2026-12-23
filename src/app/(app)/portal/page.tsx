@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BarChart3, CalendarCheck2, CalendarDays, Eye, Wallet } from "lucide-react";
+import { ArrowLeft, BarChart3, CalendarCheck2, CalendarDays, Eye, FolderOpen, Wallet } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { getI18n } from "@/lib/i18n/server";
 import { fmt, formatDate, formatMoney } from "@/lib/i18n/config";
@@ -9,6 +9,8 @@ import { getActivity, getClient, listMyClients, teamOf } from "@/lib/data";
 import { Avatar, Badge, ButtonLink, Card, CardHeader, EmptyState } from "@/components/ui";
 import { ActivityFeed, ClientLogo, StatusBadge, clientName } from "@/components/app/bits";
 import { cn } from "@/lib/cn";
+import { listFiles, postCounts } from "@/lib/content";
+import { portalHref } from "@/lib/portal";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -41,6 +43,8 @@ export default async function PortalPage({ searchParams }: PageProps<"/portal">)
   // Preview shows exactly what the client sees: only client-visible updates.
   const updates = await getActivity({ clientId: client.id, limit: 20, clientVisibleOnly: true });
   const firstName = (user.full_name || "").split(" ")[0];
+  const [counts, files] = await Promise.all([postCounts(client.id), listFiles(client.id, { sharedOnly: true })]);
+  const keep = isPreview || myClients.length > 1;
 
   return (
     <>
@@ -111,22 +115,46 @@ export default async function PortalPage({ searchParams }: PageProps<"/portal">)
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2">
-            {[
-              { icon: CalendarDays, title: t.nav.content, text: t.portal.contentSoon },
-              { icon: BarChart3, title: t.nav.reports, text: t.portal.reportsSoon },
-            ].map(({ icon: Icon, title, text }) => (
-              <Card key={title} className="p-5">
-                <div className="flex items-center justify-between">
-                  <span className="grid size-9 place-items-center rounded-lg bg-brand-soft text-brand">
-                    <Icon size={18} />
-                  </span>
-                  <Badge>{t.common.comingSoon}</Badge>
-                </div>
-                <p className="mt-4 font-bold">{title}</p>
-                <p className="mt-1 text-sm text-muted">{text}</p>
-              </Card>
-            ))}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Link
+              href={portalHref("/portal/content", client.id, keep)}
+              className={cn(
+                "group rounded-[var(--radius-card)] border bg-panel p-5 shadow-[var(--shadow-card)] transition hover:border-ink/30",
+                counts.pending_review > 0 ? "border-amber-300 ring-2 ring-amber-100" : "border-line",
+              )}
+            >
+              <div className="flex items-center justify-between">
+                <span className="grid size-9 place-items-center rounded-lg bg-brand-soft text-brand">
+                  <CalendarDays size={18} />
+                </span>
+                <ArrowLeft size={16} className="text-subtle transition group-hover:text-ink ltr:rotate-180" />
+              </div>
+              <p className="mt-4 font-bold">{t.content.awaitingYou}</p>
+              <p className="mt-1 text-3xl font-extrabold tabular-nums">{counts.pending_review}</p>
+            </Link>
+            <Link
+              href={portalHref("/portal/files", client.id, keep)}
+              className="group rounded-[var(--radius-card)] border border-line bg-panel p-5 shadow-[var(--shadow-card)] transition hover:border-ink/30"
+            >
+              <div className="flex items-center justify-between">
+                <span className="grid size-9 place-items-center rounded-lg bg-canvas text-ink-2">
+                  <FolderOpen size={18} />
+                </span>
+                <ArrowLeft size={16} className="text-subtle transition group-hover:text-ink ltr:rotate-180" />
+              </div>
+              <p className="mt-4 font-bold">{t.files.title}</p>
+              <p className="mt-1 text-3xl font-extrabold tabular-nums">{files.length}</p>
+            </Link>
+            <Card className="p-5">
+              <div className="flex items-center justify-between">
+                <span className="grid size-9 place-items-center rounded-lg bg-canvas text-subtle">
+                  <BarChart3 size={18} />
+                </span>
+                <Badge>{t.common.comingSoon}</Badge>
+              </div>
+              <p className="mt-4 font-bold">{t.nav.reports}</p>
+              <p className="mt-1 text-sm text-muted">{t.portal.reportsSoon}</p>
+            </Card>
           </div>
 
           <Card>

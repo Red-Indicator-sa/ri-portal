@@ -58,3 +58,75 @@ export type FormState = {
   /** Submitted values, returned on error so the form can be refilled. */
   values?: Record<string, string>;
 } | null;
+
+// ---------------------------------------------------------------------------
+// Content
+// ---------------------------------------------------------------------------
+export type PostStatus = "draft" | "pending_review" | "changes_requested" | "approved" | "published";
+export const POST_STATUSES: PostStatus[] = ["draft", "pending_review", "changes_requested", "approved", "published"];
+
+export type PostFormat = "post" | "carousel" | "reel" | "story" | "video" | "article";
+export const POST_FORMATS: PostFormat[] = ["post", "carousel", "reel", "story", "video", "article"];
+
+export type Platform = "instagram" | "facebook" | "tiktok" | "snapchat" | "x" | "linkedin" | "youtube" | "other";
+export const PLATFORMS: Platform[] = ["instagram", "facebook", "tiktok", "snapchat", "x", "linkedin", "youtube", "other"];
+
+export type Post = {
+  id: string;
+  client_id: string;
+  title: string;
+  caption: string;
+  platforms: Platform[];
+  format: PostFormat;
+  status: PostStatus;
+  scheduled_at: string | null;
+  published_url: string | null;
+  created_by: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PostMedia = {
+  id: string;
+  post_id: string;
+  client_id: string;
+  storage_path: string;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  position: number;
+  created_at: string;
+  url?: string | null;
+};
+
+export type PostComment = {
+  id: string;
+  post_id: string;
+  author_id: string | null;
+  body: string;
+  decision: "approved" | "changes_requested" | null;
+  created_at: string;
+  author?: { full_name: string; role: Role; avatar_url: string | null } | null;
+};
+
+export type FileCategory = "deliverable" | "brand" | "report" | "contract" | "other";
+export const FILE_CATEGORIES: FileCategory[] = ["deliverable", "brand", "report", "contract", "other"];
+
+export type ClientFile = {
+  id: string;
+  client_id: string;
+  name: string;
+  storage_path: string;
+  mime_type: string;
+  size_bytes: number;
+  category: FileCategory;
+  visible_to_client: boolean;
+  uploaded_by: string | null;
+  created_at: string;
+  url?: string | null;
+};
+
+/** Limit enforced by the storage bucket. */
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
