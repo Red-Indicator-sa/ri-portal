@@ -6,9 +6,12 @@ import { signOut } from "@/lib/actions/session";
 import type { Profile } from "@/lib/types";
 import { AccountLink, MobileNav, NavLinks } from "./nav";
 import { LocaleSwitch } from "./locale-switch";
+import { unreadNotificationCount } from "@/lib/notifications";
+import { pendingFor } from "@/lib/pending";
 
 async function SidebarContent({ user }: { user: Profile }) {
   const { locale, t } = await getI18n();
+  const [unread, pending] = await Promise.all([unreadNotificationCount(), pendingFor(user.role)]);
   return (
     <div className="flex h-full flex-col">
       <div className="px-5 pt-6 pb-8">
@@ -21,7 +24,7 @@ async function SidebarContent({ user }: { user: Profile }) {
         <p className="mt-3 text-[11px] font-semibold text-white/40 uppercase ltr:tracking-[0.18em]">{t.brand.portal}</p>
       </div>
       <div className="flex-1 overflow-y-auto px-3">
-        <NavLinks role={user.role} />
+        <NavLinks role={user.role} unread={unread} pending={pending} />
       </div>
       <div className="space-y-2 border-t border-white/10 p-3">
         <LocaleSwitch dark className="w-full justify-start" />

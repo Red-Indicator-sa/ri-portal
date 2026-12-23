@@ -5,7 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 DB=ri_portal_test
 P="psql -v ON_ERROR_STOP=1 -q -t -A"
-for t in tests/[0-9][1-9]_*.sql; do
+for t in tests/[0-9][0-9]_*.sql; do
+  [ "$t" = tests/00_supabase_stub.sql ] && continue
   echo "== $t"
   $P -d postgres -c "drop database if exists $DB" -c "create database $DB" >/dev/null
   $P -d $DB -f tests/00_supabase_stub.sql >/dev/null

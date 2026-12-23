@@ -56,8 +56,14 @@ export async function createRequestAction(_prev: FormState, fd: FormData): Promi
   if (d.kind === "meeting" && preferred.value && new Date(preferred.value) < new Date()) {
     return { error: t.requests.timeInPast, fieldErrors: { preferred_at: t.requests.timeInPast }, values };
   }
+  // Staff asking the client for a meeting send it as a proposal the client answers.
+  const fromStaff = me.role !== "client";
+  if (fromStaff && d.kind !== "meeting") return { error: t.common.unexpectedError, values };
+  const meetingUrl = String(fd.get("meeting_url") ?? "").trim() || null;
+  if (meetingUrl && !/^https:\/\//i.test(meetingUrl)) return { error: t.content.invalidUrl, fieldErrors: { meeting_url: t.content.invalidUrl }, values };
   const supabase = await createClient();
   const { error } = await supabase.from("client_requests").insert({
+    ...(fromStaff ? { status: "proposed", scheduled_at: preferred.value, meeting_url: meetingUrl } : {}),
     client_id: clientId,
     kind: d.kind,
     title: d.title,
@@ -94,13 +100,14 @@ export async function respondRequestAction(_prev: FormState, fd: FormData): Prom
   const decision = String(fd.get("decision") ?? "");
   const response = String(fd.get("response") ?? "").trim().slice(0, 2000) || null;
   const meetingUrl = String(fd.get("meeting_url") ?? "").trim() || null;
-  if (!UUID.test(id) || !["accepted", "declined", "done"].includes(decision)) return { error: t.common.unexpectedError };
+  if (!UUID.test(id) || !["accepted", "proposed", "declined", "done"].includes(decision)) return { error: t.common.unexpectedError };
   const supabase = await createClient();
   const { data: req } = await supabase.from("client_requests").select("client_id, kind, preferred_at").eq("id", id).maybeSingle();
   if (!req) return { error: t.common.unexpectedError };
 
   const patch: Record<string, unknown> = { status: decision, response, handled_by: me.id, handled_at: new Date().toISOString() };
-  if (req.kind === "meeting" && decision === "accepted") {
+  if (decision === "proposed" && req.kind !== "meeting") return { error: t.common.unexpectedError };
+  if (req.kind === "meeting" && (decision === "accepted" || decision === "proposed")) {
     const at = when(fd.get("scheduled_at"));
     if (!at.ok || !at.value) return { error: t.requests.timeRequired, fieldErrors: { scheduled_at: t.requests.timeRequired } };
     if (meetingUrl && !/^https:\/\//i.test(meetingUrl)) return { error: t.content.invalidUrl, fieldErrors: { meeting_url: t.content.invalidUrl } };
@@ -152,4 +159,33 @@ export async function requestToPlanAction(fd: FormData) {
     .update({ status: "accepted", plan_item_id: item.id, handled_by: me.id, handled_at: new Date().toISOString() })
     .eq("id", req.id);
   revalidate(req.client_id);
+}
+
+/** The client accepts a proposed meeting time, or suggests another one. */
+export async function replyMeetingAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireUser();
+  const { t } = await getI18n();
+  const id = String(fd.get("id") ?? "");
+  const accept = fd.get("decision") === "accept";
+  if (!UUID.test(id)) return { error: t.common.unexpectedError };
+  const at = when(fd.get("new_at"));
+  const alt = when(fd.get("alt_at"));
+  if (!accept) {
+    if (!at.ok || !at.value) return { error: t.requests.timeRequired, fieldErrors: { new_at: t.requests.timeRequired } };
+    if (new Date(at.value) < new Date()) return { error: t.requests.timeInPast, fieldErrors: { new_at: t.requests.timeInPast } };
+  }
+  const supabase = await createClient();
+  const { data: req } = await supabase.from("client_requests").select("client_id").eq("id", id).maybeSingle();
+  const { error } = await supabase.rpc("reply_meeting", {
+    p_request_id: id,
+    p_accept: accept,
+    p_new_at: accept ? null : at.value,
+    p_alt_at: accept || !alt.ok ? null : alt.value,
+  });
+  if (error) {
+    console.error("reply meeting failed", error);
+    return { error: t.common.unexpectedError };
+  }
+  if (req) revalidate(req.client_id);
+  return { ok: true };
 }

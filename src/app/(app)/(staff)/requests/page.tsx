@@ -18,7 +18,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
   const { locale, t } = await getI18n();
   const all = sp.view === "all";
   const [requests, meetings] = await Promise.all([
-    listRequests(all ? {} : { statuses: ["open"] }),
+    listRequests(all ? {} : { statuses: ["open", "proposed"] }),
     upcomingMeetings(),
   ]);
   return (

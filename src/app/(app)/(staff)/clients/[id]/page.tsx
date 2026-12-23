@@ -286,8 +286,8 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
           />
         </Card>
         <Card className="self-start">
-          <CardHeader title={t.requests.new} />
-          <RequestForm clientId={client!.id} initialKind="meeting" />
+          <CardHeader title={t.requests.askMeeting} />
+          <RequestForm clientId={client!.id} staff />
         </Card>
       </div>
     );

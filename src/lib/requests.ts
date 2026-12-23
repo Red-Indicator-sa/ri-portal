@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Client } from "@/lib/types";
 
 export type RequestKind = "content" | "meeting" | "other";
-export type RequestStatus = "open" | "accepted" | "declined" | "done" | "cancelled";
+export type RequestStatus = "open" | "proposed" | "accepted" | "declined" | "done" | "cancelled";
 export const REQUEST_KINDS: RequestKind[] = ["content", "meeting", "other"];
 
 export type ClientRequest = {
@@ -39,7 +39,7 @@ export async function listRequests(opts: { clientId?: string; statuses?: Request
   q = q.order("created_at", { ascending: false }).limit(opts.limit ?? 200);
   const { data, error } = await q.returns<ClientRequest[]>();
   if (error) throw error;
-  const rank = (r: ClientRequest) => (r.status === "open" ? 0 : r.status === "accepted" ? 1 : 2);
+  const rank = (r: ClientRequest) => (r.status === "open" || r.status === "proposed" ? 0 : r.status === "accepted" ? 1 : 2);
   return (data ?? []).sort((a, b) => rank(a) - rank(b));
 }
 

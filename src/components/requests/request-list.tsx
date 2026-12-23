@@ -8,12 +8,13 @@ import type { Dictionary } from "@/lib/i18n/en";
 import { utcToZonedInput } from "@/lib/time";
 import type { ClientRequest, RequestStatus } from "@/lib/requests";
 import { cancelRequestAction, requestToPlanAction } from "@/lib/actions/requests";
-import { RespondForm } from "./forms";
+import { MeetingReply, RespondForm } from "./forms";
 
 const KIND_ICONS = { content: Lightbulb, meeting: CalendarClock, other: MessageCircle } as const;
 
 const TONE: Record<RequestStatus, "amber" | "green" | "red" | "blue" | "neutral"> = {
   open: "amber",
+  proposed: "blue",
   accepted: "green",
   declined: "red",
   done: "blue",
@@ -60,7 +61,7 @@ export function RequestList(props: {
                   </p>
                 )}
                 {r.details && <p className="whitespace-pre-line text-sm text-muted">{r.details}</p>}
-                {r.preferred_at && r.status !== "accepted" && (
+                {r.preferred_at && r.status !== "accepted" && r.status !== "proposed" && (
                   <p className="text-xs">
                     <span className="text-muted">{day ? t.requests.preferredDate : t.requests.proposed}:</span>{" "}
                     <span className="font-semibold">{time(r.preferred_at)}</span>
@@ -86,6 +87,14 @@ export function RequestList(props: {
                     )}
                   </p>
                 )}
+                {r.status === "proposed" && r.scheduled_at && (
+                  <p className="flex flex-wrap items-center gap-2 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800">
+                    <CalendarClock size={13} />
+                    <span>{mode === "client" ? t.requests.weProposed : t.requests.youProposed}:</span>
+                    <span className="font-bold">{formatDate(r.scheduled_at, locale, true)}</span>
+                    {r.meeting_mode && <span>· {t.requests.modes[r.meeting_mode]}</span>}
+                  </p>
+                )}
                 {r.response && (
                   <p className="rounded-lg bg-canvas px-3 py-2 text-xs">
                     <span className="font-semibold">{t.requests.reply}:</span> {r.response}
@@ -99,6 +108,11 @@ export function RequestList(props: {
                 )}
                 <p className="text-[11px] text-subtle">{fmt(t.requests.by, { name: r.creator?.full_name ?? "—", date: formatDate(r.created_at, locale, true) })}</p>
 
+                {mode === "client" && props.canCancel && r.kind === "meeting" && (r.status === "proposed" || r.status === "accepted") && (
+                  <div className="pt-1">
+                    <MeetingReply id={r.id} canAccept={r.status === "proposed"} />
+                  </div>
+                )}
                 {manage && r.status === "open" && (
                   <div className="flex flex-wrap items-start gap-2 pt-1">
                     {r.kind === "content" && (
@@ -115,12 +129,12 @@ export function RequestList(props: {
                     </div>
                   </div>
                 )}
-                {manage && r.status === "accepted" && r.kind === "meeting" && (
+                {manage && (r.status === "accepted" || r.status === "proposed") && r.kind === "meeting" && (
                   <div className="pt-1">
                     <RespondForm id={r.id} kind={r.kind} suggested={utcToZonedInput(r.scheduled_at)} />
                   </div>
                 )}
-                {mode === "client" && props.canCancel && (r.status === "open" || (r.status === "accepted" && r.kind === "meeting")) && (
+                {mode === "client" && props.canCancel && (r.status === "open" || (r.kind === "meeting" && (r.status === "accepted" || r.status === "proposed"))) && (
                   <form action={cancelRequestAction} className="pt-1">
                     <input type="hidden" name="id" value={r.id} />
                     <ConfirmSubmit variant="ghost" size="sm" message={t.requests.cancelConfirm}>

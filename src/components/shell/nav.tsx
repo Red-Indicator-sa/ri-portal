@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { navStatusAction } from "@/lib/actions/notifications";
+import type { Pending } from "@/lib/pending";
 import {
   BarChart3,
+  Bell,
   ClipboardList,
   Inbox,
   Building2,
@@ -28,6 +31,7 @@ const ICONS = {
   home: Home,
   content: CalendarDays,
   plan: ClipboardList,
+  notifications: Bell,
   requests: Inbox,
   reports: BarChart3,
   files: FolderOpen,
@@ -40,6 +44,7 @@ function itemsFor(role: Role): Item[] {
   if (role === "client") {
     return [
       { key: "home", href: "/portal" },
+      { key: "notifications", href: "/notifications" },
       { key: "requests", href: "/portal/requests" },
       { key: "plan", href: "/portal/plan" },
       { key: "content", href: "/portal/content" },
@@ -49,6 +54,7 @@ function itemsFor(role: Role): Item[] {
   }
   return [
     { key: "dashboard", href: "/dashboard" },
+    { key: "notifications", href: "/notifications" },
     { key: "clients", href: "/clients" },
     ...(role === "admin" ? [{ key: "team", href: "/team" } as Item] : []),
     { key: "requests", href: "/requests" },
@@ -57,10 +63,42 @@ function itemsFor(role: Role): Item[] {
   ];
 }
 
-export function NavLinks({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
+/** Unread notifications, refreshed every minute and when the page is opened. */
+function useNavStatus(initial: { unread: number; pending: Pending }) {
+  const [status, setStatus] = useState(initial);
+  const pathname = usePathname();
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => navStatusAction().then((n) => alive && setStatus(n)).catch(() => {});
+    const timer = setInterval(refresh, 60_000);
+    const onRead = () => setStatus((s) => ({ ...s, unread: 0 }));
+    window.addEventListener("ri:notifications-read", onRead);
+    refresh();
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener("ri:notifications-read", onRead);
+    };
+  }, [pathname]);
+  return status;
+}
+
+export function NavLinks({
+  role,
+  onNavigate,
+  unread = 0,
+  pending = {},
+}: {
+  role: Role;
+  onNavigate?: () => void;
+  unread?: number;
+  pending?: Pending;
+}) {
   const { t } = useI18n();
   const pathname = usePathname();
   const items = itemsFor(role);
+  const status = useNavStatus({ unread, pending });
+  const unreadCount = status.unread;
 
   const label = (key: Item["key"]) => t.nav[key];
 
@@ -94,7 +132,15 @@ export function NavLinks({ role, onNavigate }: { role: Role; onNavigate?: () => 
           >
             {active && <span className="absolute inset-y-2 start-0 w-0.5 rounded-full bg-brand" />}
             <Icon size={18} strokeWidth={1.8} />
-            {label(item.key)}
+            <span className="flex-1">{label(item.key)}</span>
+            {(status.pending[item.key as keyof Pending] ?? 0) > 0 && (
+              <span className="size-2 rounded-full bg-brand ring-2 ring-brand/30" aria-label={t.nav.pendingAction} title={t.nav.pendingAction} />
+            )}
+            {item.key === "notifications" && unreadCount > 0 && (
+              <span className="min-w-5 rounded-full bg-brand px-1.5 py-0.5 text-center text-[10px] font-bold text-white tabular-nums">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
           </Link>
         );
       })}
