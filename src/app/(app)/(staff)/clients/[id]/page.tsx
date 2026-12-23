@@ -6,7 +6,7 @@ import { requireStaff } from "@/lib/auth";
 import { getI18n } from "@/lib/i18n/server";
 import { fmt, formatDate, formatMoney } from "@/lib/i18n/config";
 import { getActivity, getClient, getInternalNotes, getLastSignIns, listStaff, loginsOf, teamOf } from "@/lib/data";
-import { Avatar, Badge, ButtonLink, Card, CardHeader, DefinitionList, Tabs } from "@/components/ui";
+import { Alert, Avatar, Badge, ButtonLink, Card, CardHeader, DefinitionList, Tabs } from "@/components/ui";
 import { ActivityFeed, ClientLogo, StatusBadge, clientName } from "@/components/app/bits";
 import { listFiles, listPosts, postCounts, withCovers } from "@/lib/content";
 import { monthKey, monthRange } from "@/lib/time";
@@ -89,6 +89,11 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
       />
 
       {tab === "overview" && <Overview />}
+      {tab === "access" && sp.login === "failed" && (
+        <div className="mb-4">
+          <Alert>{t.clients.loginFailed}</Alert>
+        </div>
+      )}
       {tab === "access" && <Access />}
       {tab === "activity" && <ActivityTab />}
       {tab === "content" && <ContentTab />}

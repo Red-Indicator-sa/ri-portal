@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Card, CardHeader, Field, Input, Select, ButtonLink } from "@/components/ui";
-import { FormMessage, SubmitButton } from "@/components/ui/client";
+import { FormMessage, PasswordInput, SubmitButton } from "@/components/ui/client";
 import { useI18n } from "@/lib/i18n/client";
 import { CLIENT_STATUSES, type Client, type FormState } from "@/lib/types";
 
@@ -104,6 +104,20 @@ export function ClientForm({ action, client, cancelHref }: { action: Action; cli
           </Field>
         </div>
       </Card>
+
+      {!client && (
+        <Card>
+          <CardHeader title={t.clients.sectionLogin} description={t.clients.sectionLoginHint} />
+          <div className="grid gap-5 p-5 sm:grid-cols-2">
+            <Field label={t.users.username} htmlFor="login_username" optional={t.common.optional} hint={t.users.usernameHint} error={state?.fieldErrors?.login_username}>
+              <Input id="login_username" name="login_username" dir="ltr" className="ltr-text" autoComplete="off" pattern="[a-zA-Z0-9._\-]{3,32}" defaultValue={state?.values?.login_username} />
+            </Field>
+            <Field label={t.users.password} htmlFor="login_password" optional={t.common.optional} hint={t.users.passwordHint} error={state?.fieldErrors?.login_password}>
+              <PasswordInput id="login_password" name="login_password" withGenerator minLength={8} autoComplete="new-password" />
+            </Field>
+          </div>
+        </Card>
+      )}
 
       <FormMessage state={state} />
       <div className="flex justify-end gap-2">

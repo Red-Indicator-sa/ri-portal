@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClientLogin } from "@/lib/actions/users";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -46,6 +48,22 @@ export async function createClientAction(_prev: FormState, formData: FormData): 
     return { error: field === "name" ? t.clients.nameRequired : t.common.unexpectedError, fieldErrors: { [field]: " " } };
   }
 
+  // Optional login, made together with the client. Checked before anything is saved.
+  const loginUsername = String(formData.get("login_username") ?? "").trim().toLowerCase();
+  const loginPassword = String(formData.get("login_password") ?? "");
+  const wantsLogin = Boolean(loginUsername || loginPassword);
+  if (wantsLogin) {
+    const values = { login_username: loginUsername };
+    if (!/^[a-z0-9._-]{3,32}$/.test(loginUsername)) {
+      return { error: t.users.invalidUsername, fieldErrors: { login_username: t.users.invalidUsername }, values };
+    }
+    if (loginPassword.length < 8) {
+      return { error: t.users.weakPassword, fieldErrors: { login_password: t.users.weakPassword }, values };
+    }
+    const { data: taken } = await createAdminClient().from("profiles").select("id").eq("username", loginUsername).maybeSingle();
+    if (taken) return { error: t.users.usernameTaken, fieldErrors: { login_username: t.users.usernameTaken }, values };
+  }
+
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("clients")
@@ -60,9 +78,20 @@ export async function createClientAction(_prev: FormState, formData: FormData): 
   // Whoever creates the client is assigned as its account manager by default.
   await supabase.from("client_members").insert({ client_id: data.id, user_id: me.id, is_lead: true, added_by: me.id });
 
+  let loginFailed = false;
+  if (wantsLogin) {
+    const fd = new FormData();
+    fd.set("client_id", data.id);
+    fd.set("full_name", parsed.data.contact_name || parsed.data.name);
+    fd.set("username", loginUsername);
+    fd.set("password", loginPassword);
+    const res = await createClientLogin(null, fd);
+    loginFailed = !res?.ok;
+  }
+
   revalidatePath("/clients");
   revalidatePath("/dashboard");
-  redirect(`/clients/${data.id}?tab=access`);
+  redirect(`/clients/${data.id}?tab=access${loginFailed ? "&login=failed" : ""}`);
 }
 
 export async function updateClientAction(_prev: FormState, formData: FormData): Promise<FormState> {
