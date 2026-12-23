@@ -9,10 +9,10 @@ const montserrat = localFont({
   variable: "--font-montserrat",
   display: "swap",
   src: [
-    { path: "../fonts/Montserrat-Regular.ttf", weight: "400" },
-    { path: "../fonts/Montserrat-Medium.ttf", weight: "500" },
-    { path: "../fonts/Montserrat-SemiBold.ttf", weight: "600" },
-    { path: "../fonts/Montserrat-Bold.ttf", weight: "700" },
+    { path: "../fonts/Montserrat-Regular.woff2", weight: "400" },
+    { path: "../fonts/Montserrat-Medium.woff2", weight: "500" },
+    { path: "../fonts/Montserrat-SemiBold.woff2", weight: "600" },
+    { path: "../fonts/Montserrat-Bold.woff2", weight: "700" },
   ],
 });
 
@@ -20,10 +20,10 @@ const tajawal = localFont({
   variable: "--font-tajawal",
   display: "swap",
   src: [
-    { path: "../fonts/Tajawal-Regular.ttf", weight: "400" },
-    { path: "../fonts/Tajawal-Medium.ttf", weight: "500" },
-    { path: "../fonts/Tajawal-Bold.ttf", weight: "700" },
-    { path: "../fonts/Tajawal-ExtraBold.ttf", weight: "800" },
+    { path: "../fonts/Tajawal-Regular.woff2", weight: "400" },
+    { path: "../fonts/Tajawal-Medium.woff2", weight: "500" },
+    { path: "../fonts/Tajawal-Bold.woff2", weight: "700" },
+    { path: "../fonts/Tajawal-ExtraBold.woff2", weight: "800" },
   ],
 });
 
