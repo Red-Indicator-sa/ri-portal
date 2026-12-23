@@ -125,9 +125,13 @@ export type ClientFile = {
   category: FileCategory;
   visible_to_client: boolean;
   uploaded_by: string | null;
+  uploaded_by_client?: boolean;
   created_at: string;
   url?: string | null;
 };
+
+/** Kinds of file a client may upload. */
+export const CLIENT_FILE_CATEGORIES = ["brand", "report", "contract", "other"] as const satisfies readonly FileCategory[];
 
 /** Limit enforced by the storage bucket. */
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;

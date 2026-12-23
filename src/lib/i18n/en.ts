@@ -459,6 +459,10 @@ const en = {
     tooLarge: "{name} is larger than 50 MB.",
     limitHint: "Any file type, up to 50 MB each.",
     shareNew: "Share new uploads with the client",
+    byClient: "Uploaded by client",
+    byYou: "Uploaded by you",
+    clientUpload: "Send files to the agency",
+    clientUploadHint: "Brand guidelines, logos, documents. Up to 50 MB each.",
     categories: {
       deliverable: "Deliverable",
       brand: "Brand asset",

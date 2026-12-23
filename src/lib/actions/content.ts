@@ -9,6 +9,7 @@ import { getI18n } from "@/lib/i18n/server";
 import { zonedToUtc } from "@/lib/time";
 import { clientFilePath, createUploadUrl, objectExists, postMediaPath, removeObjects, reportFilePath } from "@/lib/storage";
 import {
+  CLIENT_FILE_CATEGORIES,
   FILE_CATEGORIES,
   MAX_UPLOAD_BYTES,
   PLATFORMS,
@@ -258,6 +259,56 @@ export async function attachFileAction(
   return { ok: true };
 }
 
+// ----------------------------------------------------------------------------
+// Client uploads (brand guidelines, logos, documents)
+// ----------------------------------------------------------------------------
+async function requireClientMember(clientId: string) {
+  const me = await requireUser();
+  if (me.role !== "client" || !UUID.test(clientId)) return null;
+  const supabase = await createClient();
+  const { data: member } = await supabase.rpc("is_client_member", { p_client_id: clientId });
+  return member ? me : null;
+}
+
+export async function requestClientUploadAction(clientId: string, file: { name: string; size: number; type: string }): Promise<UploadTicket> {
+  const { t } = await getI18n();
+  if (!(await requireClientMember(clientId))) return { ok: false, error: t.common.unexpectedError };
+  if (file.size > MAX_UPLOAD_BYTES) return { ok: false, error: t.content.tooLarge.replace("{name}", file.name) };
+  const path = clientFilePath(clientId, file.name);
+  return { ok: true, path, url: await createUploadUrl(path) };
+}
+
+export async function attachClientFileAction(
+  clientId: string,
+  upload: { path: string; name: string; size: number; type: string },
+  options: { category: FileCategory },
+): Promise<{ ok: boolean }> {
+  const me = await requireClientMember(clientId);
+  if (!me || !upload.path.startsWith(`${clientId}/files/`)) return { ok: false };
+  if (!(await objectExists(upload.path))) return { ok: false };
+  const supabase = await createClient();
+  const category = (CLIENT_FILE_CATEGORIES as readonly string[]).includes(options.category) ? options.category : "other";
+  const { error } = await supabase.from("client_files").insert({
+    client_id: clientId,
+    name: upload.name.slice(0, 255),
+    storage_path: upload.path,
+    mime_type: upload.type || "application/octet-stream",
+    size_bytes: upload.size,
+    category,
+    visible_to_client: true,
+    uploaded_by: me.id,
+    uploaded_by_client: true,
+  });
+  if (error) {
+    console.error("client attach file failed", error);
+    await removeObjects([upload.path]);
+    return { ok: false };
+  }
+  revalidatePath(`/clients/${clientId}`);
+  revalidatePath("/portal", "layout");
+  return { ok: true };
+}
+
 export async function setFileVisibilityAction(formData: FormData) {
   await requireStaff();
   const id = String(formData.get("id") ?? "");
@@ -272,7 +323,8 @@ export async function setFileVisibilityAction(formData: FormData) {
 }
 
 export async function deleteFileAction(formData: FormData) {
-  await requireStaff();
+  // Staff delete any file of their clients; clients only their own uploads (RLS decides).
+  await requireUser();
   const id = String(formData.get("id") ?? "");
   if (!UUID.test(id)) return;
   const supabase = await createClient();

@@ -22,11 +22,14 @@ export function FilesTable({
   manage,
   emptyText,
   emptyHint,
+  myId,
 }: {
   files: ClientFile[];
   t: Dictionary;
   locale: Locale;
   manage: boolean;
+  /** Client view: lets the client delete files they uploaded. */
+  myId?: string;
   emptyText: string;
   emptyHint?: string;
 }) {
@@ -48,6 +51,11 @@ export function FilesTable({
               <span>{formatBytes(f.size_bytes, locale)}</span>
               <span>·</span>
               <span>{formatDate(f.created_at, locale)}</span>
+              {f.uploaded_by_client && (
+                <Badge tone="blue" className="ms-1">
+                  {myId ? t.files.byYou : t.files.byClient}
+                </Badge>
+              )}
               {manage && (
                 <Badge tone={f.visible_to_client ? "green" : "neutral"} className="ms-1">
                   {f.visible_to_client ? t.files.visibleToClient : t.files.internal}
@@ -64,6 +72,14 @@ export function FilesTable({
                 <Download size={14} />
                 {t.files.download}
               </a>
+            )}
+            {!manage && myId && f.uploaded_by_client && f.uploaded_by === myId && (
+              <form action={deleteFileAction}>
+                <input type="hidden" name="id" value={f.id} />
+                <ConfirmSubmit message={t.files.deleteConfirm} variant="ghost" size="sm" aria-label={t.common.delete}>
+                  <Trash2 size={14} />
+                </ConfirmSubmit>
+              </form>
             )}
             {manage && (
               <>

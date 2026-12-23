@@ -6,8 +6,8 @@ import { CheckCircle2, CloudUpload, Loader2, XCircle } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useI18n } from "@/lib/i18n/client";
 import { fmt } from "@/lib/i18n/config";
-import { MAX_UPLOAD_BYTES, FILE_CATEGORIES, type FileCategory } from "@/lib/types";
-import { attachFileAction, attachMediaAction, requestUploadAction } from "@/lib/actions/content";
+import { CLIENT_FILE_CATEGORIES, MAX_UPLOAD_BYTES, FILE_CATEGORIES, type FileCategory } from "@/lib/types";
+import { attachClientFileAction, attachFileAction, attachMediaAction, requestClientUploadAction, requestUploadAction } from "@/lib/actions/content";
 import { Select } from "@/components/ui";
 import { SUPABASE_PUBLISHABLE_KEY } from "@/lib/env";
 
@@ -27,13 +27,13 @@ export function putWithProgress(url: string, file: File, onProgress: (p: number)
   });
 }
 
-export function Uploader(props: { kind: "post"; postId: string } | { kind: "file"; clientId: string }) {
+export function Uploader(props: { kind: "post"; postId: string } | { kind: "file" | "client-file"; clientId: string }) {
   const { t } = useI18n();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [dragging, setDragging] = useState(false);
-  const [category, setCategory] = useState<FileCategory>("deliverable");
+  const [category, setCategory] = useState<FileCategory>(props.kind === "client-file" ? "brand" : "deliverable");
   const [visible, setVisible] = useState(true);
   const busy = items.some((i) => i.state === "uploading");
 
@@ -47,16 +47,18 @@ export function Uploader(props: { kind: "post"; postId: string } | { kind: "file
     }
     try {
       const meta = { name: file.name, size: file.size, type: file.type };
-      const ticket = await requestUploadAction(
-        props.kind === "post" ? { kind: "post", postId: props.postId } : { kind: "file", clientId: props.clientId },
-        meta,
-      );
+      const ticket =
+        props.kind === "client-file"
+          ? await requestClientUploadAction(props.clientId, meta)
+          : await requestUploadAction(props.kind === "post" ? { kind: "post", postId: props.postId } : { kind: "file", clientId: props.clientId }, meta);
       if (!ticket.ok) return update(key, { state: "error", error: ticket.error });
       await putWithProgress(ticket.url, file, (p) => update(key, { progress: p }));
       const res =
         props.kind === "post"
           ? await attachMediaAction(props.postId, { ...meta, path: ticket.path })
-          : await attachFileAction(props.clientId, { ...meta, path: ticket.path }, { category, visible });
+          : props.kind === "client-file"
+            ? await attachClientFileAction(props.clientId, { ...meta, path: ticket.path }, { category })
+            : await attachFileAction(props.clientId, { ...meta, path: ticket.path }, { category, visible });
       update(key, res.ok ? { state: "done", progress: 1 } : { state: "error", error: fmt(t.content.uploadFailed, { name: file.name }) });
     } catch {
       update(key, { state: "error", error: fmt(t.content.uploadFailed, { name: file.name }) });
@@ -74,19 +76,19 @@ export function Uploader(props: { kind: "post"; postId: string } | { kind: "file
 
   return (
     <div className="space-y-3">
-      {props.kind === "file" && (
+      {props.kind !== "post" && (
         <div className="flex flex-wrap items-center gap-3">
-          <Select value={category} onChange={(e) => setCategory(e.target.value as FileCategory)} className="h-9 w-auto">
-            {FILE_CATEGORIES.map((c) => (
+          <Select value={category} onChange={(e) => setCategory(e.target.value as FileCategory)} className="h-9 w-auto" aria-label={t.files.category}>
+            {(props.kind === "client-file" ? CLIENT_FILE_CATEGORIES : FILE_CATEGORIES).map((c) => (
               <option key={c} value={c}>
                 {t.files.categories[c]}
               </option>
             ))}
           </Select>
-          <label className="flex items-center gap-2 text-sm">
+          {props.kind === "file" && <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} className="size-4 accent-[#E31B22]" />
             {t.files.shareNew}
-          </label>
+          </label>}
         </div>
       )}
       <button

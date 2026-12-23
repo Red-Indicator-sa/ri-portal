@@ -461,6 +461,10 @@ const ar: Dictionary = {
     tooLarge: "{name} أكبر من ٥٠ ميجا.",
     limitHint: "أي نوع ملف، لحد ٥٠ ميجا للملف.",
     shareNew: "شارك الملفات الجديدة مع العميل",
+    byClient: "رفعه العميل",
+    byYou: "إنت رفعته",
+    clientUpload: "ابعت ملفات للوكالة",
+    clientUploadHint: "البراند جايدلاين، اللوجو، أي مستندات. لحد 50 ميجا للملف.",
     categories: {
       deliverable: "تسليم",
       brand: "ملف براند",
