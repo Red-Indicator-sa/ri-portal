@@ -21,6 +21,9 @@ import { listImports } from "@/lib/reports/data";
 import { dashboardHref, loadDashboard, platformHref, type PlatformTab } from "@/lib/reports/view";
 import { listContracts } from "@/lib/contracts";
 import { ContractsCard } from "@/components/contracts/contracts-card";
+import { listPlan } from "@/lib/plan";
+import { MonthSwitch, PlanSheet } from "@/components/plan/plan-sheet";
+import { PlanImporter, PlanItemForm } from "@/components/plan/forms";
 import { NotesForm } from "./notes-form";
 import { AccessPanel } from "./access-panel";
 
@@ -38,7 +41,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
   if (!client) notFound();
 
   const { locale, t } = await getI18n();
-  const tab = (["access", "activity", "content", "files", "reports"] as const).find((x) => x === sp.tab) ?? "overview";
+  const tab = (["access", "activity", "content", "files", "plan", "reports"] as const).find((x) => x === sp.tab) ?? "overview";
   const team = teamOf(client);
   const logins = loginsOf(client);
   const isAdmin = user.role === "admin";
@@ -82,6 +85,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
       <Tabs
         items={[
           { href: base, label: t.clientPage.tabOverview, active: tab === "overview" },
+          { href: `${base}?tab=plan`, label: t.clientPage.tabPlan, active: tab === "plan" },
           { href: `${base}?tab=content`, label: t.clientPage.tabContent, active: tab === "content" },
           { href: `${base}?tab=reports`, label: t.clientPage.tabReports, active: tab === "reports" },
           { href: `${base}?tab=files`, label: t.clientPage.tabFiles, active: tab === "files" },
@@ -99,6 +103,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
       {tab === "access" && <Access />}
       {tab === "activity" && <ActivityTab />}
       {tab === "content" && <ContentTab />}
+      {tab === "plan" && <PlanTab />}
       {tab === "files" && <FilesTab />}
       {tab === "reports" && <ReportsTab />}
     </>
@@ -256,6 +261,48 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
         <CardHeader title={t.clientPage.tabActivity} />
         <ActivityFeed entries={activity} t={t} locale={locale} markInternal emptyText={t.dashboard.noActivity} />
       </Card>
+    );
+  }
+
+  async function PlanTab() {
+    const month = monthKey(typeof sp.month === "string" ? sp.month : null);
+    const items = await listPlan(client!.id, month);
+    const canEdit = isAdmin || client!.client_members.some((m) => m.user_id === user.id);
+    const planHref = (m: string) => `${base}?tab=plan&month=${m}`;
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <MonthSwitch month={month} locale={locale} hrefFor={planHref} />
+          <p className="text-xs text-muted">{t.plan.sentNote}</p>
+        </div>
+        <PlanSheet
+          mode="staff"
+          clientId={client!.id}
+          month={month}
+          items={items}
+          t={t}
+          locale={locale}
+          canEdit={canEdit}
+          editId={typeof sp.edit === "string" ? sp.edit : undefined}
+          editHref={(id) => `${planHref(month)}&edit=${id}`}
+          cancelHref={planHref(month)}
+          postHref={(id) => `/content/${id}`}
+        />
+        {canEdit && (
+          <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+            <Card>
+              <CardHeader title={t.plan.addRow} />
+              <PlanItemForm clientId={client!.id} month={month} />
+            </Card>
+            <Card className="self-start">
+              <CardHeader title={t.plan.import} />
+              <div className="p-5">
+                <PlanImporter clientId={client!.id} month={month} />
+              </div>
+            </Card>
+          </div>
+        )}
+      </div>
     );
   }
 

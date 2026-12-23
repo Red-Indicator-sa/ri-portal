@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
   BarChart3,
+  ClipboardList,
   Building2,
   CalendarDays,
   FolderOpen,
@@ -25,6 +26,7 @@ const ICONS = {
   team: Users,
   home: Home,
   content: CalendarDays,
+  plan: ClipboardList,
   reports: BarChart3,
   files: FolderOpen,
   account: UserCircle2,
@@ -36,6 +38,7 @@ function itemsFor(role: Role): Item[] {
   if (role === "client") {
     return [
       { key: "home", href: "/portal" },
+      { key: "plan", href: "/portal/plan" },
       { key: "content", href: "/portal/content" },
       { key: "reports", href: "/portal/reports" },
       { key: "files", href: "/portal/files" },

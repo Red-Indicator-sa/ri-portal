@@ -16,7 +16,7 @@ import { MAX_UPLOAD_BYTES, type AdPlatform } from "@/lib/types";
 
 const SHOWN_COLUMNS = ["campaign", "day", "starts", "spend", "impressions", "reach", "results", "result_type", "link_clicks", "clicks", "video_views"] as const;
 
-async function readTable(file: File): Promise<Cell[][]> {
+export async function readTable(file: File): Promise<Cell[][]> {
   if (/\.csv$/i.test(file.name)) {
     const Papa = (await import("papaparse")).default;
     // Google Ads "Excel CSV" is UTF-16 with tabs; other exports are UTF-8.

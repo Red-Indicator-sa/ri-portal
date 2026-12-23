@@ -28,7 +28,8 @@ export default async function PortalContentPage({ searchParams }: PageProps<"/po
   const keep = isPreview || myClients.length > 1;
   const month = monthKey(typeof sp.month === "string" ? sp.month : null);
   const [posts, waiting] = await Promise.all([
-    listPosts({ clientId: client.id, excludeDrafts: true, ...monthRange(month) }),
+    // The calendar holds what the client approved; the rest waits in the review list.
+    listPosts({ clientId: client.id, statuses: ["approved", "published"], ...monthRange(month) }),
     listPosts({ clientId: client.id, statuses: ["pending_review"] }).then(withCovers),
   ]);
   const href = (id: string) => portalHref(`/portal/content/${id}`, client.id, keep);

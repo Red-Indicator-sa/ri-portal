@@ -21,7 +21,7 @@ create or replace function pg_temp.refused(stmt text) returns boolean language p
 begin execute stmt; return false;
 exception when insufficient_privilege or check_violation then return true; end $$;
 
-set role authenticated;
+set session authorization authenticated;
 -- Assigned staff stores the contract.
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 insert into public.client_contracts (id, client_id, title, storage_path, file_name, mime_type, size_bytes, sha256, uploaded_by)
@@ -50,7 +50,7 @@ select pg_temp.check(pg_temp.refused($q$select public.acknowledge_contract('5000
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 delete from public.client_contracts where id = '50000000-0000-0000-0000-000000000001';
 select pg_temp.check(not exists (select 1 from public.client_contracts), 'an owner deletes it');
-reset role;
+reset session authorization;
 select pg_temp.check((select array_agg(action order by id) from public.activity_log where entity_type = 'contract')
   = array['contract.uploaded', 'contract.acknowledged', 'contract.deleted'], 'upload, acknowledgement and delete are logged');
 select 'ALL CONTRACT TESTS PASSED';
