@@ -92,25 +92,31 @@ async function createUser(u: NewUser, t: Dictionary): Promise<{ id?: string; err
 export async function createStaffUser(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
   const { t } = await getI18n();
-  const role = formData.get("role") === "admin" ? "admin" : "team";
-  const input = readNewUser(formData, role);
+  // Admin is reserved for the owners; everyone added here joins as team.
+  const input = readNewUser(formData, "team");
   const result = await createUser(input, t);
   if (!result.id) return { error: result.error, fieldErrors: result.fieldErrors, values: echo(input) };
   revalidatePath("/team");
   return { ok: true, message: t.users.created };
 }
 
-export async function setStaffRole(formData: FormData) {
+/** Owners can't be disabled, reset or deleted from the app (the database enforces it too). */
+async function isOwner(userId: string) {
+  const admin = createAdminClient();
+  const { data } = await admin.from("profiles").select("is_owner").eq("id", userId).maybeSingle();
+  return Boolean(data?.is_owner);
+}
+
+export async function deleteUserAction(formData: FormData) {
   const me = await requireAdmin();
   const userId = String(formData.get("user_id") ?? "");
-  const role = formData.get("role") === "admin" ? "admin" : "team";
-  if (!userId || userId === me.id) return;
+  if (!userId || userId === me.id || (await isOwner(userId))) return;
   const admin = createAdminClient();
-  // Keep the role in app_metadata in sync, so it survives profile edits.
-  await admin.auth.admin.updateUserById(userId, { app_metadata: { role } });
-  const supabase = await createClient();
-  await supabase.from("profiles").update({ role }).eq("id", userId).neq("role", "client");
+  const { error } = await admin.auth.admin.deleteUser(userId);
+  if (error) console.error("deleteUser failed", error);
   revalidatePath("/team");
+  const clientId = formData.get("client_id");
+  if (typeof clientId === "string" && clientId) revalidatePath(`/clients/${clientId}`);
 }
 
 // ----------------------------------------------------------------------------
@@ -120,7 +126,7 @@ export async function setUserActive(formData: FormData) {
   const me = await requireAdmin();
   const userId = String(formData.get("user_id") ?? "");
   const active = formData.get("active") === "true";
-  if (!userId || userId === me.id) return;
+  if (!userId || userId === me.id || (await isOwner(userId))) return;
 
   const admin = createAdminClient();
   // A ban blocks new sign-ins and token refreshes; is_active makes RLS deny
@@ -134,10 +140,11 @@ export async function setUserActive(formData: FormData) {
 }
 
 export async function resetUserPassword(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  const me = await requireAdmin();
   const { t } = await getI18n();
   const userId = String(formData.get("user_id") ?? "");
   const password = String(formData.get("password") ?? "");
+  if (userId !== me.id && (await isOwner(userId))) return { error: t.common.unexpectedError };
   if (password.length < 8) return { error: t.users.weakPassword };
   const admin = createAdminClient();
   const { error } = await admin.auth.admin.updateUserById(userId, { password });

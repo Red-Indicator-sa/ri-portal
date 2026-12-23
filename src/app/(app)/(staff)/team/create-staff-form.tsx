@@ -33,12 +33,6 @@ export function CreateStaffForm() {
       <Field label={t.users.username} htmlFor="st_username" optional={t.common.optional} hint={t.users.usernameHint} error={fe.username}>
         <Input id="st_username" name="username" dir="ltr" className="ltr-text" autoComplete="off" pattern="[a-zA-Z0-9._\-]{3,32}" defaultValue={v.username} />
       </Field>
-      <Field label={t.users.role} htmlFor="st_role">
-        <Select id="st_role" name="role" defaultValue={v.role ?? "team"} key={v.role ?? "team"}>
-          <option value="team">{t.roles.team}</option>
-          <option value="admin">{t.roles.admin}</option>
-        </Select>
-      </Field>
       <Field label={t.users.password} htmlFor="st_password" hint={t.users.passwordHint} error={fe.password}>
         <PasswordInput key={passwordKey} id="st_password" name="password" withGenerator required minLength={8} autoComplete="new-password" />
       </Field>

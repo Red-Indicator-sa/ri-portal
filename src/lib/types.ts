@@ -13,6 +13,7 @@ export type Profile = {
   avatar_url: string | null;
   locale: "ar" | "en";
   is_active: boolean;
+  is_owner?: boolean;
   created_at: string;
 };
 

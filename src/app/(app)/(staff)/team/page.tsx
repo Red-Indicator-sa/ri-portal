@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { Power, Users } from "lucide-react";
+import { Power, Trash2, Users } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { getI18n } from "@/lib/i18n/server";
 import { formatRelative } from "@/lib/i18n/config";
 import { getLastSignIns, isPlaceholderEmail, listStaff } from "@/lib/data";
-import { setStaffRole, setUserActive } from "@/lib/actions/users";
+import { deleteUserAction, setUserActive } from "@/lib/actions/users";
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
+import { ConfirmSubmit } from "@/components/ui/client";
 import { CreateStaffForm } from "./create-staff-form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -37,6 +38,7 @@ export default async function TeamPage() {
                       <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                         {s.full_name}
                         {isMe && <Badge>{t.common.you}</Badge>}
+                        {s.is_owner && <Badge tone="red">{t.team.owner}</Badge>}
                         {!s.is_active && <Badge tone="amber">{t.users.disabled}</Badge>}
                       </p>
                       <p className="truncate text-xs text-muted">
@@ -47,29 +49,11 @@ export default async function TeamPage() {
                         {last ? formatRelative(last, locale, t.time.justNow) : t.users.never}
                       </p>
                     </div>
-                    {isMe ? (
+                    {isMe || s.is_owner ? (
                       <Badge tone="dark">{t.roles[s.role]}</Badge>
                     ) : (
                       <div className="flex items-center gap-1">
-                        <form action={setStaffRole} className="flex rounded-lg border border-line p-0.5">
-                          <input type="hidden" name="user_id" value={s.id} />
-                          {(["team", "admin"] as const).map((r) => (
-                            <button
-                              key={r}
-                              name="role"
-                              value={r}
-                              type="submit"
-                              disabled={s.role === r}
-                              className={
-                                s.role === r
-                                  ? "rounded-md bg-ink px-2.5 py-1 text-xs font-semibold text-white"
-                                  : "rounded-md px-2.5 py-1 text-xs font-semibold text-muted hover:text-ink"
-                              }
-                            >
-                              {t.roles[r]}
-                            </button>
-                          ))}
-                        </form>
+                        <Badge>{t.roles[s.role]}</Badge>
                         <form action={setUserActive}>
                           <input type="hidden" name="user_id" value={s.id} />
                           <input type="hidden" name="active" value={String(!s.is_active)} />
@@ -82,6 +66,18 @@ export default async function TeamPage() {
                           >
                             <Power size={15} className={s.is_active ? "" : "text-emerald-600"} />
                           </Button>
+                        </form>
+                        <form action={deleteUserAction}>
+                          <input type="hidden" name="user_id" value={s.id} />
+                          <ConfirmSubmit
+                            variant="ghost"
+                            size="sm"
+                            message={t.users.deleteConfirm.replace("{name}", s.full_name)}
+                            title={t.users.deleteAccount}
+                            aria-label={t.users.deleteAccount}
+                          >
+                            <Trash2 size={15} />
+                          </ConfirmSubmit>
                         </form>
                       </div>
                     )}

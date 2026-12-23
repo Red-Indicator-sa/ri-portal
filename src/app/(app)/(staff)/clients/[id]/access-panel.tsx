@@ -6,7 +6,7 @@ import { Avatar, Badge, Button, Card, CardHeader, Field, Input, Select } from "@
 import { ConfirmSubmit, FormMessage, PasswordInput, SubmitButton } from "@/components/ui/client";
 import { useI18n } from "@/lib/i18n/client";
 import { formatRelative } from "@/lib/i18n/config";
-import { createClientLogin, resetUserPassword, setUserActive } from "@/lib/actions/users";
+import { createClientLogin, deleteUserAction, resetUserPassword, setUserActive } from "@/lib/actions/users";
 import { assignTeamMember, removeMember, toggleLead } from "../actions";
 import type { MemberRow } from "@/lib/data";
 import type { FormState, Role } from "@/lib/types";
@@ -199,10 +199,16 @@ function LoginRow({
                 <Power size={15} className={active ? "" : "text-emerald-600"} />
               </Button>
             </form>
-            <form action={removeMember}>
+            <form action={deleteUserAction}>
               <input type="hidden" name="client_id" value={clientId} />
               <input type="hidden" name="user_id" value={member.user_id} />
-              <ConfirmSubmit variant="ghost" size="sm" message={`${t.common.remove}: ${p?.full_name}?`} title={t.common.remove} aria-label={t.common.remove}>
+              <ConfirmSubmit
+                variant="ghost"
+                size="sm"
+                message={t.users.deleteConfirm.replace("{name}", p?.full_name ?? "")}
+                title={t.users.deleteAccount}
+                aria-label={t.users.deleteAccount}
+              >
                 <Trash2 size={15} />
               </ConfirmSubmit>
             </form>

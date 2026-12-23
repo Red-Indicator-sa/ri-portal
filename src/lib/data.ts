@@ -97,8 +97,9 @@ export async function listStaff() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, full_name, email, username, role, job_title, phone, avatar_url, locale, is_active, created_at, client_members!client_members_user_id_fkey(client_id)")
+    .select("id, full_name, email, username, role, job_title, phone, avatar_url, locale, is_active, is_owner, created_at, client_members!client_members_user_id_fkey(client_id)")
     .in("role", ["admin", "team"])
+    .order("is_owner", { ascending: false })
     .order("role")
     .order("full_name")
     .returns<(Profile & { client_members: { client_id: string }[] })[]>();
