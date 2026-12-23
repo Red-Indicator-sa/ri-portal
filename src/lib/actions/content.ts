@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireStaff, requireUser } from "@/lib/auth";
 import { getI18n } from "@/lib/i18n/server";
 import { zonedToUtc } from "@/lib/time";
-import { clientFilePath, createUploadUrl, objectExists, postMediaPath, removeObjects } from "@/lib/storage";
+import { clientFilePath, createUploadUrl, objectExists, postMediaPath, removeObjects, reportFilePath } from "@/lib/storage";
 import {
   FILE_CATEGORIES,
   MAX_UPLOAD_BYTES,
@@ -20,6 +20,7 @@ import {
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const MEDIA_TYPES = /^(image|video)\//;
+const REPORT_FILE = /\.(xlsx|csv)$/i;
 
 function revalidateContent(clientId: string, postId?: string) {
   revalidatePath("/content");
@@ -161,7 +162,7 @@ export async function deletePostAction(formData: FormData) {
 // ----------------------------------------------------------------------------
 export type UploadTicket = { ok: true; path: string; url: string } | { ok: false; error: string };
 
-type UploadRequest = { kind: "post"; postId: string } | { kind: "file"; clientId: string };
+type UploadRequest = { kind: "post"; postId: string } | { kind: "file" | "report"; clientId: string };
 
 export async function requestUploadAction(req: UploadRequest, file: { name: string; size: number; type: string }): Promise<UploadTicket> {
   await requireStaff();
@@ -182,7 +183,8 @@ export async function requestUploadAction(req: UploadRequest, file: { name: stri
   if (!UUID.test(req.clientId)) return { ok: false, error: t.common.unexpectedError };
   const { data: canEdit } = await supabase.rpc("can_edit_client", { p_client_id: req.clientId });
   if (!canEdit) return { ok: false, error: t.common.unexpectedError };
-  const path = clientFilePath(req.clientId, file.name);
+  if (req.kind === "report" && !REPORT_FILE.test(file.name)) return { ok: false, error: t.reports.unsupported };
+  const path = req.kind === "report" ? reportFilePath(req.clientId, file.name) : clientFilePath(req.clientId, file.name);
   return { ok: true, path, url: await createUploadUrl(path) };
 }
 

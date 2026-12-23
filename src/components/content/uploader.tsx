@@ -13,7 +13,7 @@ import { SUPABASE_PUBLISHABLE_KEY } from "@/lib/env";
 
 type Item = { key: string; name: string; progress: number; state: "uploading" | "done" | "error"; error?: string };
 
-function putWithProgress(url: string, file: File, onProgress: (p: number) => void) {
+export function putWithProgress(url: string, file: File, onProgress: (p: number) => void) {
   return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", url);

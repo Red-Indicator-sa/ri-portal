@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, BarChart3, CalendarCheck2, CalendarDays, Eye, FolderOpen, Wallet } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { getI18n } from "@/lib/i18n/server";
-import { fmt, formatDate, formatMoney } from "@/lib/i18n/config";
+import { fmt, formatDate, formatMoney, formatMonth } from "@/lib/i18n/config";
+import { loadDashboard } from "@/lib/reports/view";
 import { getActivity, getClient, listMyClients, teamOf } from "@/lib/data";
 import { Avatar, Badge, ButtonLink, Card, CardHeader, EmptyState } from "@/components/ui";
 import { ActivityFeed, ClientLogo, StatusBadge, clientName } from "@/components/app/bits";
@@ -43,7 +44,11 @@ export default async function PortalPage({ searchParams }: PageProps<"/portal">)
   // Preview shows exactly what the client sees: only client-visible updates.
   const updates = await getActivity({ clientId: client.id, limit: 20, clientVisibleOnly: true });
   const firstName = (user.full_name || "").split(" ")[0];
-  const [counts, files] = await Promise.all([postCounts(client.id), listFiles(client.id, { sharedOnly: true })]);
+  const [counts, files, report] = await Promise.all([
+    postCounts(client.id),
+    listFiles(client.id, { sharedOnly: true }),
+    loadDashboard(client.id, {}, { sharedOnly: true }),
+  ]);
   const keep = isPreview || myClients.length > 1;
 
   return (
@@ -145,16 +150,26 @@ export default async function PortalPage({ searchParams }: PageProps<"/portal">)
               <p className="mt-4 font-bold">{t.files.title}</p>
               <p className="mt-1 text-3xl font-extrabold tabular-nums">{files.length}</p>
             </Link>
-            <Card className="p-5">
+            <Link
+              href={portalHref("/portal/reports", client.id, keep)}
+              className="group rounded-[var(--radius-card)] border border-line bg-panel p-5 shadow-[var(--shadow-card)] transition hover:border-ink/30"
+            >
               <div className="flex items-center justify-between">
-                <span className="grid size-9 place-items-center rounded-lg bg-canvas text-subtle">
+                <span className="grid size-9 place-items-center rounded-lg bg-canvas text-ink-2">
                   <BarChart3 size={18} />
                 </span>
-                <Badge>{t.common.comingSoon}</Badge>
+                <ArrowLeft size={16} className="text-subtle transition group-hover:text-ink ltr:rotate-180" />
               </div>
               <p className="mt-4 font-bold">{t.nav.reports}</p>
-              <p className="mt-1 text-sm text-muted">{t.portal.reportsSoon}</p>
-            </Card>
+              {report.data.current.hasData ? (
+                <>
+                  <p className="mt-1 text-3xl font-extrabold tabular-nums ltr-text">{formatMoney(report.data.current.spend, report.currency, locale)}</p>
+                  <p className="mt-0.5 text-xs text-muted">{formatMonth(report.data.period.key, locale)}</p>
+                </>
+              ) : (
+                <p className="mt-1 text-sm text-muted">{t.reports.noDataClient}</p>
+              )}
+            </Link>
           </div>
 
           <Card>

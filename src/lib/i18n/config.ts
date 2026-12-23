@@ -98,3 +98,33 @@ export function formatBytes(bytes: number, locale: Locale) {
   const num = new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: i === 0 ? 0 : 1 }).format(n);
   return `${num} ${units[i]}`;
 }
+
+export function formatNumber(n: number | null | undefined, locale: Locale, digits = 0) {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "–";
+  return new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(n);
+}
+
+export function formatCompact(n: number, locale: Locale) {
+  return new Intl.NumberFormat(intlLocale(locale), { notation: "compact", maximumFractionDigits: 1 }).format(n);
+}
+
+/** Money with decimals for small amounts (cost per result, CPC). */
+export function formatMoneyExact(n: number | null | undefined, currency: string, locale: Locale) {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "–";
+  return new Intl.NumberFormat(intlLocale(locale), {
+    style: "currency",
+    currency,
+    maximumFractionDigits: n < 100 ? 2 : 0,
+    minimumFractionDigits: n < 100 ? 2 : 0,
+  }).format(n);
+}
+
+/** A calendar day (YYYY-MM-DD), shown without time-zone shifts. */
+export function formatDay(day: string, locale: Locale, withYear = false) {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    ...(withYear ? { year: "numeric" } : {}),
+  }).format(new Date(`${day}T00:00:00Z`));
+}

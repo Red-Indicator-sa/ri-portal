@@ -37,7 +37,7 @@ function itemsFor(role: Role): Item[] {
     return [
       { key: "home", href: "/portal" },
       { key: "content", href: "/portal/content" },
-      { key: "reports", soon: true },
+      { key: "reports", href: "/portal/reports" },
       { key: "files", href: "/portal/files" },
     ];
   }
@@ -46,7 +46,7 @@ function itemsFor(role: Role): Item[] {
     { key: "clients", href: "/clients" },
     ...(role === "admin" ? [{ key: "team", href: "/team" } as Item] : []),
     { key: "content", href: "/content" },
-    { key: "reports", soon: true },
+    { key: "reports", href: "/reports" },
   ];
 }
 

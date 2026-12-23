@@ -23,6 +23,10 @@ export function clientFilePath(clientId: string, fileName: string) {
   return `${clientId}/files/${objectName(fileName)}`;
 }
 
+export function reportFilePath(clientId: string, fileName: string) {
+  return `${clientId}/reports/${objectName(fileName)}`;
+}
+
 export async function createUploadUrl(path: string) {
   const { data, error } = await createAdminClient().storage.from(MEDIA_BUCKET).createSignedUploadUrl(path);
   if (error || !data) throw error ?? new Error("could not create upload url");

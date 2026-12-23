@@ -131,3 +131,6 @@ export type ClientFile = {
 
 /** Limit enforced by the storage bucket. */
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+
+export const AD_PLATFORMS = ["meta", "google", "tiktok", "snapchat", "x", "linkedin", "other"] as const;
+export type AdPlatform = (typeof AD_PLATFORMS)[number];

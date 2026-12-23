@@ -14,6 +14,11 @@ import { EmptyState } from "@/components/ui";
 import { MonthCalendar, PostRow, StatusLegend } from "@/components/content/bits";
 import { FilesTable } from "@/components/content/files-table";
 import { Uploader } from "@/components/content/uploader";
+import { AdDashboard } from "@/components/reports/dashboard";
+import { ReportImporter } from "@/components/reports/importer";
+import { ImportsList } from "@/components/reports/imports-list";
+import { listImports } from "@/lib/reports/data";
+import { dashboardHref, loadDashboard } from "@/lib/reports/view";
 import { NotesForm } from "./notes-form";
 import { AccessPanel } from "./access-panel";
 
@@ -31,7 +36,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
   if (!client) notFound();
 
   const { locale, t } = await getI18n();
-  const tab = (["access", "activity", "content", "files"] as const).find((x) => x === sp.tab) ?? "overview";
+  const tab = (["access", "activity", "content", "files", "reports"] as const).find((x) => x === sp.tab) ?? "overview";
   const team = teamOf(client);
   const logins = loginsOf(client);
   const isAdmin = user.role === "admin";
@@ -76,6 +81,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
         items={[
           { href: base, label: t.clientPage.tabOverview, active: tab === "overview" },
           { href: `${base}?tab=content`, label: t.clientPage.tabContent, active: tab === "content" },
+          { href: `${base}?tab=reports`, label: t.clientPage.tabReports, active: tab === "reports" },
           { href: `${base}?tab=files`, label: t.clientPage.tabFiles, active: tab === "files" },
           { href: `${base}?tab=access`, label: t.clientPage.tabAccess, active: tab === "access", count: team.length + logins.length },
           { href: `${base}?tab=activity`, label: t.clientPage.tabActivity, active: tab === "activity" },
@@ -87,6 +93,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
       {tab === "activity" && <ActivityTab />}
       {tab === "content" && <ContentTab />}
       {tab === "files" && <FilesTab />}
+      {tab === "reports" && <ReportsTab />}
     </>
   );
 
@@ -161,11 +168,10 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
                 </div>
               ))}
             </div>
-            <div className="flex items-center gap-2 border-t border-line px-5 py-3 text-xs text-muted">
+            <Link href={`${base}?tab=reports`} className="flex items-center gap-2 border-t border-line px-5 py-3 text-xs font-semibold text-muted hover:text-ink">
               <BarChart3 size={14} className="text-brand" />
-              {t.clientPage.upcomingReports}
-              <Badge>{t.common.comingSoon}</Badge>
-            </div>
+              {t.reports.title}
+            </Link>
           </Card>
         </div>
 
@@ -280,6 +286,38 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
             )}
           </Card>
         )}
+      </div>
+    );
+  }
+
+  async function ReportsTab() {
+    const [{ gran, data, currency }, imports] = await Promise.all([loadDashboard(client!.id, sp), listImports(client!.id, { withDownloads: true })]);
+    return (
+      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+        <div className="min-w-0">
+          <AdDashboard
+            data={data}
+            gran={gran}
+            currency={currency}
+            locale={locale}
+            t={t}
+            hrefFor={dashboardHref(base, { tab: "reports" })}
+            emptyText={t.reports.noData}
+            emptyHint={t.reports.noDataHint}
+          />
+        </div>
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title={t.reports.importTitle} />
+            <div className="p-4">
+              <ReportImporter clientId={client!.id} />
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title={t.reports.uploads} />
+            <ImportsList imports={imports} t={t} locale={locale} />
+          </Card>
+        </div>
       </div>
     );
   }
