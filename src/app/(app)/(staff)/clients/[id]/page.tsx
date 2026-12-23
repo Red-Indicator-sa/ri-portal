@@ -9,7 +9,7 @@ import { getActivity, getClient, getInternalNotes, getLastSignIns, listStaff, lo
 import { Alert, Avatar, Badge, ButtonLink, Card, CardHeader, DefinitionList, Tabs } from "@/components/ui";
 import { ActivityFeed, ClientLogo, StatusBadge, clientName } from "@/components/app/bits";
 import { listFiles, listPosts, postCounts, withCovers } from "@/lib/content";
-import { monthKey, monthRange } from "@/lib/time";
+import { monthKey, monthRange, zonedDayKey } from "@/lib/time";
 import { EmptyState } from "@/components/ui";
 import { MonthCalendar, PostRow, StatusLegend } from "@/components/content/bits";
 import { FilesTable } from "@/components/content/files-table";
@@ -22,6 +22,9 @@ import { dashboardHref, loadDashboard, platformHref, type PlatformTab } from "@/
 import { listContracts } from "@/lib/contracts";
 import { ContractsCard } from "@/components/contracts/contracts-card";
 import { listPlan } from "@/lib/plan";
+import { listRequests } from "@/lib/requests";
+import { RequestList } from "@/components/requests/request-list";
+import { RequestForm } from "@/components/requests/forms";
 import { MonthSwitch, PlanSheet } from "@/components/plan/plan-sheet";
 import { PlanImporter, PlanItemForm } from "@/components/plan/forms";
 import { NotesForm } from "./notes-form";
@@ -41,13 +44,15 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
   if (!client) notFound();
 
   const { locale, t } = await getI18n();
-  const tab = (["access", "activity", "content", "files", "plan", "reports"] as const).find((x) => x === sp.tab) ?? "overview";
+  const tab = (["access", "activity", "content", "files", "plan", "reports", "requests"] as const).find((x) => x === sp.tab) ?? "overview";
   const team = teamOf(client);
   const logins = loginsOf(client);
   const isAdmin = user.role === "admin";
   const dash = <span className="text-subtle">—</span>;
 
   const base = `/clients/${client.id}`;
+  const clientRequests = await listRequests({ clientId: client.id });
+  const openRequests = clientRequests.filter((r) => r.status === "open").length;
   const website = client.website && /^https?:\/\//.test(client.website) ? client.website : null;
 
   return (
@@ -85,6 +90,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
       <Tabs
         items={[
           { href: base, label: t.clientPage.tabOverview, active: tab === "overview" },
+          { href: `${base}?tab=requests`, label: t.clientPage.tabRequests, active: tab === "requests", count: openRequests || undefined },
           { href: `${base}?tab=plan`, label: t.clientPage.tabPlan, active: tab === "plan" },
           { href: `${base}?tab=content`, label: t.clientPage.tabContent, active: tab === "content" },
           { href: `${base}?tab=reports`, label: t.clientPage.tabReports, active: tab === "reports" },
@@ -104,6 +110,7 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
       {tab === "activity" && <ActivityTab />}
       {tab === "content" && <ContentTab />}
       {tab === "plan" && <PlanTab />}
+      {tab === "requests" && <RequestsTab />}
       {tab === "files" && <FilesTab />}
       {tab === "reports" && <ReportsTab />}
     </>
@@ -261,6 +268,28 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
         <CardHeader title={t.clientPage.tabActivity} />
         <ActivityFeed entries={activity} t={t} locale={locale} markInternal emptyText={t.dashboard.noActivity} />
       </Card>
+    );
+  }
+
+  async function RequestsTab() {
+    const canEdit = isAdmin || client!.client_members.some((m) => m.user_id === user.id);
+    return (
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        <Card className="self-start">
+          <RequestList
+            requests={clientRequests}
+            mode="staff"
+            t={t}
+            locale={locale}
+            canManage={() => canEdit}
+            planHref={(r) => `${base}?tab=plan${r.preferred_at ? `&month=${zonedDayKey(r.preferred_at).slice(0, 7)}` : ""}`}
+          />
+        </Card>
+        <Card className="self-start">
+          <CardHeader title={t.requests.new} />
+          <RequestForm clientId={client!.id} initialKind="meeting" />
+        </Card>
+      </div>
     );
   }
 

@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import {
   BarChart3,
   ClipboardList,
+  Inbox,
   Building2,
   CalendarDays,
   FolderOpen,
@@ -27,6 +28,7 @@ const ICONS = {
   home: Home,
   content: CalendarDays,
   plan: ClipboardList,
+  requests: Inbox,
   reports: BarChart3,
   files: FolderOpen,
   account: UserCircle2,
@@ -38,6 +40,7 @@ function itemsFor(role: Role): Item[] {
   if (role === "client") {
     return [
       { key: "home", href: "/portal" },
+      { key: "requests", href: "/portal/requests" },
       { key: "plan", href: "/portal/plan" },
       { key: "content", href: "/portal/content" },
       { key: "reports", href: "/portal/reports" },
@@ -48,6 +51,7 @@ function itemsFor(role: Role): Item[] {
     { key: "dashboard", href: "/dashboard" },
     { key: "clients", href: "/clients" },
     ...(role === "admin" ? [{ key: "team", href: "/team" } as Item] : []),
+    { key: "requests", href: "/requests" },
     { key: "content", href: "/content" },
     { key: "reports", href: "/reports" },
   ];

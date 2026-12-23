@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BarChart3, CalendarCheck2, CalendarDays, Eye, FolderOpen, Wallet } from "lucide-react";
+import { ArrowLeft, BarChart3, CalendarCheck2, CalendarClock, CalendarDays, Eye, FolderOpen, Lightbulb, MessageCircle, Wallet } from "lucide-react";
+import { upcomingMeetings } from "@/lib/requests";
+import { MeetingsList } from "@/components/requests/meetings";
 import { requireUser } from "@/lib/auth";
 import { getI18n } from "@/lib/i18n/server";
 import { fmt, formatDate, formatMoney, formatMonth } from "@/lib/i18n/config";
@@ -44,10 +46,11 @@ export default async function PortalPage({ searchParams }: PageProps<"/portal">)
   // Preview shows exactly what the client sees: only client-visible updates.
   const updates = await getActivity({ clientId: client.id, limit: 20, clientVisibleOnly: true });
   const firstName = (user.full_name || "").split(" ")[0];
-  const [counts, files, report] = await Promise.all([
+  const [counts, files, report, meetings] = await Promise.all([
     postCounts(client.id),
     listFiles(client.id, { sharedOnly: true }),
     loadDashboard(client.id, {}, { sharedOnly: true }),
+    upcomingMeetings(client.id),
   ]);
   const keep = isPreview || myClients.length > 1;
 
@@ -117,6 +120,35 @@ export default async function PortalPage({ searchParams }: PageProps<"/portal">)
           <p className="mt-2 text-lg font-bold tabular-nums">{formatMoney(client.monthly_budget, client.currency, locale) || "—"}</p>
         </Card>
       </div>
+
+      <Card className="mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 p-5">
+          <div>
+            <p className="font-bold">{t.requests.quickTitle}</p>
+            <p className="mt-0.5 text-sm text-muted">{t.requests.quickHint}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href={portalHref("/portal/requests?kind=content", client.id, keep)} variant="secondary">
+              <Lightbulb size={16} />
+              {t.requests.kinds.content}
+            </ButtonLink>
+            <ButtonLink href={portalHref("/portal/requests?kind=meeting", client.id, keep)} variant="secondary">
+              <CalendarClock size={16} />
+              {t.requests.kinds.meeting}
+            </ButtonLink>
+            <ButtonLink href={portalHref("/portal/requests?kind=other", client.id, keep)}>
+              <MessageCircle size={16} />
+              {t.requests.kinds.other}
+            </ButtonLink>
+          </div>
+        </div>
+        {meetings.length > 0 && (
+          <>
+            <p className="border-t border-line px-5 pt-3 text-xs font-bold text-muted">{t.requests.upcoming}</p>
+            <MeetingsList meetings={meetings.slice(0, 3)} t={t} locale={locale} />
+          </>
+        )}
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">
