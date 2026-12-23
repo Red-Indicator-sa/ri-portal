@@ -17,6 +17,114 @@ import type { Derived, getAdDashboard } from "@/lib/reports/data";
 import type { Granularity, Period } from "@/lib/reports/periods";
 
 type Data = Awaited<ReturnType<typeof getAdDashboard>>;
+
+export const PLATFORM_COLOR: Record<string, string> = {
+  meta: "#1877F2",
+  google: "#34A853",
+  tiktok: "#111111",
+  snapchat: "#E6C800",
+  x: "#111111",
+  linkedin: "#0A66C2",
+  other: "#6b6b6b",
+};
+
+export function PlatformDot({ platform }: { platform: string }) {
+  return <span className="size-2 shrink-0 rounded-full" style={{ background: PLATFORM_COLOR[platform] ?? "#6b6b6b" }} />;
+}
+
+export function PlatformTabs({
+  tabs,
+  active,
+  hrefFor,
+  withData,
+  t,
+}: {
+  tabs: string[];
+  active: string;
+  hrefFor: (platform: string) => string;
+  withData: string[];
+  t: Dictionary;
+}) {
+  return (
+    <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1" role="tablist" aria-label={t.reports.platform}>
+      {tabs.map((p) => {
+        const on = p === active;
+        const label = p === "all" ? t.reports.allPlatforms : t.reports.platforms[p as keyof typeof t.reports.platforms];
+        return (
+          <Link
+            key={p}
+            href={hrefFor(p)}
+            role="tab"
+            aria-selected={on}
+            className={cn(
+              "flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
+              on ? "border-ink bg-ink text-white" : "border-line bg-panel text-ink-2 hover:border-ink/30",
+            )}
+          >
+            {p !== "all" && <PlatformDot platform={p} />}
+            {label}
+            {p !== "all" && !withData.includes(p) && <span className={cn("text-[10px] font-medium", on ? "text-white/60" : "text-subtle")}>{t.reports.empty}</span>}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+function ByPlatform({ data, currency, locale, t }: { data: Data; currency: string; locale: Locale; t: Dictionary }) {
+  const rows = data.byPlatform;
+  if (rows.length === 0) return null;
+  const total = rows.reduce((a, r) => a + r.spend, 0);
+  const th = "px-4 py-2.5 text-start text-[11px] font-semibold uppercase tracking-wide text-muted whitespace-nowrap";
+  const td = "px-4 py-3 whitespace-nowrap ltr-text text-end";
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader title={t.reports.byPlatform} />
+      {total > 0 && (
+        <div className="px-5 pb-4">
+          <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={t.reports.spendShare}>
+            {rows.map((r) => (
+              <div key={r.platform} className="h-full" style={{ width: `${(r.spend / total) * 100}%`, background: PLATFORM_COLOR[r.platform] ?? "#6b6b6b" }} title={`${t.reports.platforms[r.platform as keyof typeof t.reports.platforms] ?? r.platform}: ${formatNumber((r.spend / total) * 100, locale, 0)}%`} />
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="border-y border-line bg-canvas">
+            <tr>
+              <th className={th}>{t.reports.platform}</th>
+              <th className={cn(th, "text-end")}>{t.reports.kpi.spend}</th>
+              <th className={cn(th, "text-end")}>{t.reports.spendShare}</th>
+              <th className={cn(th, "text-end")}>{t.reports.kpi.results}</th>
+              <th className={cn(th, "text-end")}>{t.reports.kpi.impressions}</th>
+              <th className={cn(th, "text-end")}>{t.reports.kpi.link_clicks}</th>
+              <th className={cn(th, "text-end")}>{t.reports.kpi.ctr}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((r) => (
+              <tr key={r.platform}>
+                <td className="px-4 py-3">
+                  <span className="flex items-center gap-2 font-semibold">
+                    <PlatformDot platform={r.platform} />
+                    {t.reports.platforms[r.platform as keyof typeof t.reports.platforms] ?? r.platform}
+                  </span>
+                </td>
+                <td className={cn(td, "font-semibold")}>{formatMoney(r.spend, currency, locale)}</td>
+                <td className={td}>{total > 0 ? `${formatNumber((r.spend / total) * 100, locale, 0)}%` : "–"}</td>
+                <td className={td}>{formatNumber(r.results, locale)}</td>
+                <td className={td}>{formatNumber(r.impressions, locale)}</td>
+                <td className={td}>{formatNumber(r.link_clicks, locale)}</td>
+                <td className={td}>{r.ctr === null ? "–" : `${formatNumber(r.ctr, locale, 2)}%`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
 type MetricKey = "spend" | "results" | "cpr" | "reach" | "impressions" | "link_clicks" | "ctr" | "cpm";
 
 const KPIS: { key: MetricKey; kind: "money" | "moneyExact" | "count" | "percent"; lowerIsBetter?: boolean }[] = [
@@ -71,6 +179,7 @@ export function resultLabel(raw: string | null | undefined, t: Dictionary) {
     ["profile_visit", "profile_visit"],
     ["app_install", "app_install"],
     ["impression", "impressions"],
+    ["conversion", "conversions"],
     ["reach", "reach"],
   ];
   const hit = keys.find(([k]) => s.includes(k));
@@ -166,7 +275,7 @@ function Kpis({ data, currency, locale, t, gran }: { data: Data; currency: strin
             <Card key={key} className="p-4">
               <p className="text-xs font-medium text-muted">{t.reports.kpi[key]}</p>
               <ul className="mt-1.5 space-y-1">
-                {data.resultsByType.slice(0, 3).map((r) => (
+                {data.resultsByType.slice(0, 4).map((r) => (
                   <li key={r.type} className="flex items-baseline justify-between gap-2">
                     <span className="text-base font-extrabold ltr-text">
                       {key === "results" ? formatValue(r.results, "count", currency, locale) : formatValue(r.cpr, "moneyExact", currency, locale)}
@@ -316,10 +425,19 @@ function Campaigns({ data, currency, locale, t }: { data: Data; currency: string
           </thead>
           <tbody className="divide-y divide-line">
             {data.campaigns.map((c) => (
-              <tr key={c.campaign} className="hover:bg-canvas/60">
+              <tr key={`${c.platform}:${c.campaign}`} className="hover:bg-canvas/60">
                 <td className="max-w-72 px-4 py-3">
                   <p className="truncate font-semibold" title={c.campaign}>{c.campaign || t.reports.noCampaign}</p>
-                  {c.result_type && <p className="truncate text-[11px] text-muted">{resultLabel(c.result_type, t)}</p>}
+                  <p className="flex items-center gap-1.5 truncate text-[11px] text-muted">
+                    {data.byPlatform.length > 0 && (
+                      <>
+                        <PlatformDot platform={c.platform} />
+                        {t.reports.platforms[c.platform as keyof typeof t.reports.platforms] ?? c.platform}
+                        {c.result_type && " · "}
+                      </>
+                    )}
+                    {c.result_type && resultLabel(c.result_type, t)}
+                  </p>
                 </td>
                 <td className={cn(td, "font-semibold")}>{formatNumber(c.results, locale)}</td>
                 <td className={td}>{formatMoneyExact(c.cpr, currency, locale)}</td>
@@ -367,6 +485,7 @@ export function AdDashboard({
       {data.current.hasData ? (
         <>
           <Kpis data={data} currency={currency} locale={locale} t={t} gran={gran} />
+          <ByPlatform data={data} currency={currency} locale={locale} t={t} />
           <Charts data={data} gran={gran} currency={currency} locale={locale} t={t} />
           <Campaigns data={data} currency={currency} locale={locale} t={t} />
         </>

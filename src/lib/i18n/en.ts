@@ -419,6 +419,11 @@ const en = {
     downloadOriginal: "Download original file",
     openClient: "Open",
     clientCol: "Client",
+    allPlatforms: "All platforms",
+    byPlatform: "By platform",
+    spendShare: "Share of spend",
+    empty: "empty",
+    pickPlatform: "Choose a platform above to upload its report. This tab adds up every platform automatically.",
     platforms: { meta: "Meta", google: "Google Ads", tiktok: "TikTok", snapchat: "Snapchat", x: "X", linkedin: "LinkedIn", other: "Other" },
     resultTypes: {
       link_click: "Link clicks",
@@ -436,6 +441,7 @@ const en = {
       app_install: "App installs",
       add_to_cart: "Adds to cart",
       impressions: "Impressions",
+      conversions: "Conversions",
     },
   },
   files: {

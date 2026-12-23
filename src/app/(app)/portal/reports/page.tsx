@@ -3,8 +3,8 @@ import { getI18n } from "@/lib/i18n/server";
 import { resolvePortalClient, portalHref } from "@/lib/portal";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { PreviewBanner } from "@/components/portal/preview-banner";
-import { AdDashboard } from "@/components/reports/dashboard";
-import { dashboardHref, loadDashboard } from "@/lib/reports/view";
+import { AdDashboard, PlatformTabs } from "@/components/reports/dashboard";
+import { dashboardHref, loadDashboard, platformHref, type PlatformTab } from "@/lib/reports/view";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -23,19 +23,33 @@ export default async function PortalReportsPage({ searchParams }: PageProps<"/po
     );
   }
   // Staff previews show only what the client can see.
-  const { gran, data, currency } = await loadDashboard(client.id, sp, { sharedOnly: true });
+  const { gran, data, currency, platform, tabs, withData } = await loadDashboard(client.id, sp, { sharedOnly: true });
   const keep = isPreview || myClients.length > 1;
+  const base = portalHref("/portal/reports", client.id, keep);
+  // Clients see a tab only for platforms that have numbers.
+  const shown = tabs.filter((p) => p === "all" || withData.includes(p));
   return (
     <>
       {isPreview && <PreviewBanner t={t} backHref={`/clients/${client.id}?tab=reports`} />}
       <PageHeader title={t.reports.title} description={t.reports.subtitle} />
+      {shown.length > 2 && (
+        <div className="mb-5">
+          <PlatformTabs
+            tabs={shown}
+            active={platform}
+            withData={withData}
+            t={t}
+            hrefFor={(p) => platformHref(base, {}, p as PlatformTab, gran, typeof sp.period === "string" ? sp.period : undefined)}
+          />
+        </div>
+      )}
       <AdDashboard
         data={data}
         gran={gran}
         currency={currency}
         locale={locale}
         t={t}
-        hrefFor={dashboardHref(portalHref("/portal/reports", client.id, keep))}
+        hrefFor={dashboardHref(base, { platform })}
         emptyText={t.reports.noDataClient}
       />
     </>

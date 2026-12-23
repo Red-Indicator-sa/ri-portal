@@ -29,7 +29,7 @@ export default async function ReportsOverviewPage({ searchParams }: PageProps<"/
   const clients = await listClients();
   const [summary, currencies] = await Promise.all([
     clientsMonthSummary(clients.map((c) => c.id), period),
-    Promise.all(clients.map(async (c) => [c.id, (await getImportCurrency(c.id, "meta")) ?? "SAR"] as const)).then(Object.fromEntries) as Promise<Record<string, string>>,
+    Promise.all(clients.map(async (c) => [c.id, (await getImportCurrency(c.id, null)) ?? "SAR"] as const)).then(Object.fromEntries) as Promise<Record<string, string>>,
   ]);
   const rows = clients
     .map((c) => ({ client: c, s: summary[c.id] }))

@@ -25,7 +25,8 @@ export type Derived = Totals & {
   hasData: boolean;
 };
 
-export type CampaignTotals = Derived & { campaign: string; result_type: string | null };
+export type CampaignTotals = Derived & { platform: string; campaign: string; result_type: string | null };
+export type PlatformTotals = Derived & { platform: string };
 
 export type AdImport = {
   id: string;
@@ -79,9 +80,11 @@ function totalsOf(rows: PeriodRow[], p: Period): Derived {
   return derive(t, approx, inside.length > 0);
 }
 
-export const getLatestDataDay = cache(async (clientId: string, platform: string, sharedOnly = false) => {
+/** platform null means every platform. */
+export const getLatestDataDay = cache(async (clientId: string, platform: string | null, sharedOnly = false) => {
   const supabase = await createClient();
-  let q = supabase.from("ad_imports").select("period_end").eq("client_id", clientId).eq("platform", platform);
+  let q = supabase.from("ad_imports").select("period_end").eq("client_id", clientId);
+  if (platform) q = q.eq("platform", platform);
   if (sharedOnly) q = q.eq("visible_to_client", true);
   const { data } = await q
     .order("period_end", { ascending: false })
@@ -92,7 +95,7 @@ export const getLatestDataDay = cache(async (clientId: string, platform: string,
 
 export async function getAdDashboard(opts: {
   clientId: string;
-  platform: string;
+  platform: string | null;
   gran: Granularity;
   periodKey?: string;
   today: string;
@@ -112,16 +115,23 @@ export async function getAdDashboard(opts: {
     .from("ad_imports")
     .select("id", { count: "exact", head: true })
     .eq("client_id", clientId)
-    .eq("platform", platform)
     .eq("daily", false)
     .lte("period_start", period.end)
     .gte("period_end", period.start);
   if (shared) coarseQuery = coarseQuery.eq("visible_to_client", true);
-  const [byPeriod, byCampaign, coarseRes] = await Promise.all([
+  if (platform) coarseQuery = coarseQuery.eq("platform", platform);
+  const [byPeriod, byCampaign, coarseRes, byPlatformRes] = await Promise.all([
     supabase.rpc("ad_totals_by_period", { p_client_id: clientId, p_platform: platform, p_from: trend[0].start, p_to: period.end, p_shared_only: shared }),
     supabase.rpc("ad_totals_by_campaign", { p_client_id: clientId, p_platform: platform, p_from: period.start, p_to: period.end, p_shared_only: shared }),
     coarseQuery,
+    platform
+      ? Promise.resolve({ data: [] as unknown[], error: null })
+      : supabase.rpc("ad_totals_by_platform", { p_client_id: clientId, p_from: period.start, p_to: period.end, p_shared_only: shared }),
   ]);
+  const byPlatform: PlatformTotals[] = ((byPlatformRes.data ?? []) as (Totals & { platform: string })[]).map((r) => ({
+    ...derive(add({ ...ZERO }, r)),
+    platform: r.platform,
+  }));
   const coarse = (coarseRes.count ?? 0) > 0;
   if (byPeriod.error) throw byPeriod.error;
   if (byCampaign.error) throw byCampaign.error;
@@ -137,8 +147,8 @@ export async function getAdDashboard(opts: {
     .map((r) => ({ day: r.period_start, totals: derive(add({ ...ZERO }, r)) }));
 
 
-  const campaigns: CampaignTotals[] = ((byCampaign.data ?? []) as (Totals & { campaign: string; result_type: string | null })[]).map(
-    (c) => ({ ...derive(add({ ...ZERO }, c), current.reachApprox), campaign: c.campaign, result_type: c.result_type }),
+  const campaigns: CampaignTotals[] = ((byCampaign.data ?? []) as (Totals & { platform: string; campaign: string; result_type: string | null })[]).map(
+    (c) => ({ ...derive(add({ ...ZERO }, c), current.reachApprox), platform: c.platform, campaign: c.campaign, result_type: c.result_type }),
   );
 
   // Results of different kinds (clicks, leads, reach) can't be added together.
@@ -158,7 +168,7 @@ export async function getAdDashboard(opts: {
   const limit = latest && latest > opts.today ? latest : opts.today;
   const nextKey = next.start <= limit ? next.key : null;
 
-  return { period, previous, current, prev, trend: trendPoints, days, campaigns, resultsByType, latest, coarse, nextKey };
+  return { period, previous, current, prev, trend: trendPoints, days, campaigns, resultsByType, byPlatform, latest, coarse, nextKey };
 }
 
 export async function listImports(clientId: string, opts: { withDownloads?: boolean } = {}) {
@@ -182,13 +192,11 @@ export async function listImports(clientId: string, opts: { withDownloads?: bool
   return list;
 }
 
-export async function getImportCurrency(clientId: string, platform: string) {
+export async function getImportCurrency(clientId: string, platform: string | null) {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("ad_imports")
-    .select("currency")
-    .eq("client_id", clientId)
-    .eq("platform", platform)
+  let q = supabase.from("ad_imports").select("currency").eq("client_id", clientId);
+  if (platform) q = q.eq("platform", platform);
+  const { data } = await q
     .not("currency", "is", null)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -197,7 +205,7 @@ export async function getImportCurrency(clientId: string, platform: string) {
 }
 
 /** Spend and results this month for every client the user can see (staff overview). */
-export async function clientsMonthSummary(clientIds: string[], period: Period, platform = "meta") {
+export async function clientsMonthSummary(clientIds: string[], period: Period, platform: string | null = null) {
   const supabase = await createClient();
   const out: Record<string, Derived> = {};
   await Promise.all(
@@ -208,4 +216,13 @@ export async function clientsMonthSummary(clientIds: string[], period: Period, p
     }),
   );
   return out;
+}
+
+/** Platforms this client has uploads for, most recent first. */
+export async function platformsWithData(clientId: string, sharedOnly = false) {
+  const supabase = await createClient();
+  let q = supabase.from("ad_imports").select("platform").eq("client_id", clientId);
+  if (sharedOnly) q = q.eq("visible_to_client", true);
+  const { data } = await q.order("created_at", { ascending: false });
+  return [...new Set((data ?? []).map((r) => r.platform as string))];
 }

@@ -51,6 +51,15 @@ select public.import_ad_metrics('10000000-0000-0000-0000-000000000001', 'meta', 
   '[{"period_start":"2026-11-01","period_end":"2026-11-30","campaign":"Brand","spend":500,"reach":12000}]');
 select pg_temp.check((select count(*) from ad_imports) = 1 and (select sum(spend) from ad_metrics) = 500, 'full-month upload replaces the month');
 
+-- Another platform is kept apart, and the total adds both
+select public.import_ad_metrics('10000000-0000-0000-0000-000000000001', 'google', 'google.csv', null, 100, 'SAR', false, true,
+  '[{"period_start":"2026-11-01","period_end":"2026-11-30","campaign":"Search","spend":300,"clicks":90}]');
+select pg_temp.check((select sum(spend) from public.ad_totals_by_period('10000000-0000-0000-0000-000000000001', 'meta', '2026-11-01', '2026-11-30')) = 500, 'a Google upload does not touch Meta numbers');
+select pg_temp.check((select sum(spend) from public.ad_totals_by_period('10000000-0000-0000-0000-000000000001', null, '2026-11-01', '2026-11-30')) = 800, 'all-platforms total adds every platform');
+select pg_temp.check((select count(*) from public.ad_totals_by_platform('10000000-0000-0000-0000-000000000001', '2026-11-01', '2026-11-30')) = 2, 'split by platform');
+select pg_temp.check((select platform from public.ad_totals_by_campaign('10000000-0000-0000-0000-000000000001', null, '2026-11-01', '2026-11-30') where campaign = 'Search') = 'google', 'campaigns carry their platform');
+delete from ad_imports where platform = 'google';
+
 -- Team two cannot import for or read Acme
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';
 do $$ begin

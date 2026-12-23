@@ -6,6 +6,7 @@ import type { Dictionary } from "@/lib/i18n/en";
 import type { AdImport } from "@/lib/reports/data";
 import type { AdPlatform } from "@/lib/types";
 import { deleteImportAction, setImportVisibilityAction } from "@/lib/actions/reports";
+import { PlatformDot } from "./dashboard";
 
 export function ImportsList({ imports, t, locale }: { imports: AdImport[]; t: Dictionary; locale: Locale }) {
   if (imports.length === 0) return <EmptyState icon={<FileSpreadsheet size={20} />} title={t.reports.noUploads} />;
@@ -21,7 +22,10 @@ export function ImportsList({ imports, t, locale }: { imports: AdImport[]; t: Di
                 {fmt(t.reports.previewRange, { from: formatDay(i.period_start, locale), to: formatDay(i.period_end, locale, true) })}
               </p>
               <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-                <Badge>{t.reports.platforms[i.platform as AdPlatform] ?? i.platform}</Badge>
+                <Badge>
+                  <PlatformDot platform={i.platform} />
+                  {t.reports.platforms[i.platform as AdPlatform] ?? i.platform}
+                </Badge>
                 <Badge tone={i.daily ? "blue" : "neutral"}>{i.daily ? t.reports.daily : t.reports.total}</Badge>
                 <Badge tone={i.visible_to_client ? "green" : "neutral"}>{i.visible_to_client ? t.reports.visible : t.reports.hidden}</Badge>
                 <span>{formatNumber(i.row_count, locale)} {t.reports.rows} · {formatDate(i.created_at, locale)}</span>

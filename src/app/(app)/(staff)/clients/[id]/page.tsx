@@ -14,11 +14,11 @@ import { EmptyState } from "@/components/ui";
 import { MonthCalendar, PostRow, StatusLegend } from "@/components/content/bits";
 import { FilesTable } from "@/components/content/files-table";
 import { Uploader } from "@/components/content/uploader";
-import { AdDashboard } from "@/components/reports/dashboard";
+import { AdDashboard, PlatformTabs } from "@/components/reports/dashboard";
 import { ReportImporter } from "@/components/reports/importer";
 import { ImportsList } from "@/components/reports/imports-list";
 import { listImports } from "@/lib/reports/data";
-import { dashboardHref, loadDashboard } from "@/lib/reports/view";
+import { dashboardHref, loadDashboard, platformHref, type PlatformTab } from "@/lib/reports/view";
 import { NotesForm } from "./notes-form";
 import { AccessPanel } from "./access-panel";
 
@@ -296,32 +296,49 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
   }
 
   async function ReportsTab() {
-    const [{ gran, data, currency }, imports] = await Promise.all([loadDashboard(client!.id, sp), listImports(client!.id, { withDownloads: true })]);
+    const [{ gran, data, currency, platform, tabs, withData }, allImports] = await Promise.all([
+      loadDashboard(client!.id, sp),
+      listImports(client!.id, { withDownloads: true }),
+    ]);
+    const imports = platform === "all" ? allImports : allImports.filter((i) => i.platform === platform);
     return (
-      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
-        <div className="min-w-0">
-          <AdDashboard
-            data={data}
-            gran={gran}
-            currency={currency}
-            locale={locale}
-            t={t}
-            hrefFor={dashboardHref(base, { tab: "reports" })}
-            emptyText={t.reports.noData}
-            emptyHint={t.reports.noDataHint}
-          />
-        </div>
-        <div className="space-y-6">
-          <Card>
-            <CardHeader title={t.reports.importTitle} />
-            <div className="p-4">
-              <ReportImporter clientId={client!.id} />
-            </div>
-          </Card>
-          <Card>
-            <CardHeader title={t.reports.uploads} />
-            <ImportsList imports={imports} t={t} locale={locale} />
-          </Card>
+      <div className="space-y-5">
+        <PlatformTabs
+          tabs={tabs}
+          active={platform}
+          withData={withData}
+          t={t}
+          hrefFor={(p) => platformHref(base, { tab: "reports" }, p as PlatformTab, gran, typeof sp.period === "string" ? sp.period : undefined)}
+        />
+        <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+          <div className="min-w-0">
+            <AdDashboard
+              data={data}
+              gran={gran}
+              currency={currency}
+              locale={locale}
+              t={t}
+              hrefFor={dashboardHref(base, { tab: "reports", platform })}
+              emptyText={t.reports.noData}
+              emptyHint={platform === "all" ? t.reports.pickPlatform : t.reports.noDataHint}
+            />
+          </div>
+          <div className="space-y-6">
+            {platform === "all" ? (
+              <Card className="p-5 text-sm text-muted">{t.reports.pickPlatform}</Card>
+            ) : (
+              <Card>
+                <CardHeader title={`${t.reports.importTitle} · ${t.reports.platforms[platform]}`} />
+                <div className="p-4">
+                  <ReportImporter key={platform} clientId={client!.id} platform={platform} />
+                </div>
+              </Card>
+            )}
+            <Card>
+              <CardHeader title={t.reports.uploads} />
+              <ImportsList imports={imports} t={t} locale={locale} />
+            </Card>
+          </div>
         </div>
       </div>
     );

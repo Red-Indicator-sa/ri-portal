@@ -421,6 +421,11 @@ const ar: Dictionary = {
     downloadOriginal: "تحميل الملف الأصلي",
     openClient: "فتح",
     clientCol: "العميل",
+    allPlatforms: "الإجمالي",
+    byPlatform: "حسب المنصة",
+    spendShare: "نسبة الصرف",
+    empty: "فاضي",
+    pickPlatform: "اختار منصة من فوق عشان ترفع تقريرها. التبويب ده بيجمع كل المنصات لوحده.",
     platforms: { meta: "Meta", google: "Google Ads", tiktok: "TikTok", snapchat: "Snapchat", x: "X", linkedin: "LinkedIn", other: "أخرى" },
     resultTypes: {
       link_click: "نقرات على الرابط",
@@ -438,6 +443,7 @@ const ar: Dictionary = {
       app_install: "تثبيت التطبيق",
       add_to_cart: "إضافات للسلة",
       impressions: "مرات الظهور",
+      conversions: "تحويلات",
     },
   },
   files: {

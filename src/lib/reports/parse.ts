@@ -41,25 +41,33 @@ export type ParseResult = {
 type Field =
   | "campaign" | "adset" | "ad" | "day" | "starts" | "ends" | "spend" | "impressions" | "reach"
   | "results" | "result_type" | "link_clicks" | "clicks" | "video_views"
-  | "leads" | "purchases" | "messages";
+  | "leads" | "purchases" | "messages" | "conversions" | "currency";
 
 // Normalized header aliases. Order matters: the first field to claim a column wins,
 // and within a field the aliases are tried in order. "prefix" matches the start.
 const FIELDS: { field: Field; exact?: string[]; prefix?: string[] }[] = [
+  // Names. Meta, Google Ads, TikTok and Snapchat, in English and Arabic.
   { field: "campaign", exact: ["campaign name", "campaign", "اسم الحملة", "الحملة"] },
-  { field: "adset", exact: ["ad set name", "ad set", "اسم المجموعة الإعلانية", "اسم مجموعة الإعلانات", "المجموعة الإعلانية"] },
-  { field: "ad", exact: ["ad name", "اسم الإعلان"] },
-  { field: "day", exact: ["day", "date", "اليوم", "التاريخ"] },
+  { field: "adset", exact: ["ad set name", "ad set", "ad group", "ad group name", "ad squad name", "اسم المجموعة الإعلانية", "اسم مجموعة الإعلانات", "المجموعة الإعلانية", "مجموعة الإعلانات"] },
+  { field: "ad", exact: ["ad name", "ad", "اسم الإعلان", "الإعلان"] },
+  // Dates
+  { field: "day", exact: ["day", "date", "by day", "start time", "اليوم", "التاريخ", "حسب اليوم"] },
   { field: "starts", exact: ["reporting starts", "بداية التقرير", "تاريخ بدء التقرير", "بدء إعداد التقارير", "بدء التقرير"] },
   { field: "ends", exact: ["reporting ends", "نهاية التقرير", "تاريخ انتهاء التقرير", "انتهاء إعداد التقارير", "انتهاء التقرير"] },
-  { field: "spend", prefix: ["amount spent", "spend", "المبلغ الذي تم إنفاقه", "المبلغ المنفق", "المبلغ المُنفق", "الإنفاق", "المبلغ الذي تم صرفه"] },
-  { field: "impressions", exact: ["impressions", "مرات الظهور", "الظهور"] },
+  // Money
+  { field: "spend", exact: ["cost", "spend", "amount spent", "total cost", "التكلفة", "الإنفاق", "التكلفة الإجمالية"], prefix: ["amount spent", "spend (", "cost (", "المبلغ الذي تم إنفاقه", "المبلغ المنفق", "المبلغ المُنفق", "المبلغ الذي تم صرفه", "التكلفة ("] },
+  { field: "currency", exact: ["currency code", "currency", "رمز العملة", "العملة"] },
+  // Delivery
+  { field: "impressions", exact: ["impressions", "impr.", "paid impressions", "مرات الظهور", "الظهور", "مرات الظهور المدفوعة"] },
   { field: "reach", exact: ["reach", "مدى الوصول", "الوصول", "الأشخاص الذين تم الوصول إليهم"] },
+  // Results
   { field: "result_type", exact: ["result indicator", "result type", "مؤشر النتائج", "مؤشر النتيجة", "نوع النتيجة", "نوع النتائج"] },
-  { field: "results", exact: ["results", "النتائج"] },
-  { field: "link_clicks", exact: ["link clicks", "النقرات على الرابط", "نقرات الرابط", "النقرات على الروابط"] },
+  { field: "results", exact: ["results", "result", "النتائج", "النتيجة"] },
+  { field: "conversions", exact: ["conversions", "all conv.", "conversion", "الإحالات الناجحة", "التحويلات", "كل الإحالات الناجحة"] },
+  // Clicks
+  { field: "link_clicks", exact: ["link clicks", "clicks (destination)", "swipe ups", "النقرات على الرابط", "نقرات الرابط", "النقرات على الروابط", "النقرات (الوجهة)"] },
   { field: "clicks", exact: ["clicks (all)", "clicks", "النقرات (الكل)", "النقرات (الكل)", "النقرات (كلها)", "النقرات"] },
-  { field: "video_views", exact: ["thruplays", "thruplay", "عمليات تشغيل thruplay", "مرات تشغيل thruplay", "3-second video plays", "video plays", "مرات تشغيل الفيديو لمدة 3 ثوانٍ", "مرات تشغيل الفيديو"] },
+  { field: "video_views", exact: ["thruplays", "thruplay", "video views", "views", "عمليات تشغيل thruplay", "مرات تشغيل thruplay", "3-second video plays", "video plays", "مرات تشغيل الفيديو لمدة 3 ثوانٍ", "مرات تشغيل الفيديو", "مشاهدات الفيديو", "المشاهدات"] },
   { field: "leads", exact: ["leads", "العملاء المحتملون", "عملاء محتملون"] },
   { field: "purchases", exact: ["purchases", "عمليات الشراء", "المشتريات"] },
   { field: "messages", prefix: ["messaging conversations started", "محادثات المراسلة التي بدأت", "المحادثات التي بدأت"] },
@@ -175,6 +183,7 @@ export function parseTable(table: Cell[][], fallbackPeriod?: { start: string; en
   const rows: MetricRow[] = [];
   let skipped = 0;
   let needsPeriod = false;
+  let rowCurrency: string | null = null;
   const hasNames = map.campaign !== undefined || map.adset !== undefined || map.ad !== undefined;
 
   for (const row of table.slice(headerIdx + 1)) {
@@ -184,6 +193,8 @@ export function parseTable(table: Cell[][], fallbackPeriod?: { start: string; en
     const ad = text(get(row, "ad"));
     // Meta puts an account total row with no names first; counting it would double everything.
     if (hasNames && !campaign && !adset && !ad) { skipped++; continue; }
+    // Google Ads and TikTok end with summary rows such as "Total: Account".
+    if (/^(total|الإجمالي|المجموع|إجمالي)\b/i.test(campaign) || campaign === "--") { skipped++; continue; }
 
     const day = parseDate(get(row, "day") ?? null);
     let start = day ?? parseDate(get(row, "starts") ?? null);
@@ -198,18 +209,24 @@ export function parseTable(table: Cell[][], fallbackPeriod?: { start: string; en
       if (v) extra[f] = v;
     }
 
+    const conversions = parseNumber(get(row, "conversions") ?? null);
+    const hasResults = map.results !== undefined;
+    const linkClicks = map.link_clicks !== undefined ? parseNumber(get(row, "link_clicks") ?? null) : parseNumber(get(row, "clicks") ?? null);
+    const resultType = text(get(row, "result_type")) || (!hasResults && map.conversions !== undefined ? "conversions" : "");
+    rowCurrency = rowCurrency ?? (/^[A-Za-z]{3}$/.test(text(get(row, "currency"))) ? text(get(row, "currency")).toUpperCase() : null);
+
     rows.push({
       period_start: start,
       period_end: end,
       campaign: campaign || adset || ad,
       ...(adset ? { adset } : {}),
       ...(ad ? { ad } : {}),
-      ...(text(get(row, "result_type")) ? { result_type: text(get(row, "result_type")) } : {}),
+      ...(resultType ? { result_type: resultType } : {}),
       spend: Math.round(parseNumber(get(row, "spend") ?? null) * 100) / 100,
       impressions: Math.round(parseNumber(get(row, "impressions") ?? null)),
       reach: Math.round(parseNumber(get(row, "reach") ?? null)),
-      results: parseNumber(get(row, "results") ?? null),
-      link_clicks: Math.round(parseNumber(get(row, "link_clicks") ?? null)),
+      results: hasResults ? parseNumber(get(row, "results") ?? null) : conversions,
+      link_clicks: Math.round(linkClicks),
       clicks: Math.round(parseNumber(get(row, "clicks") ?? null)),
       video_views: Math.round(parseNumber(get(row, "video_views") ?? null)),
       ...(Object.keys(extra).length ? { extra } : {}),
@@ -221,7 +238,7 @@ export function parseTable(table: Cell[][], fallbackPeriod?: { start: string; en
   const daily = rows.every((r) => r.period_start === r.period_end);
   const periodStart = rows.reduce((a, r) => (r.period_start < a ? r.period_start : a), rows[0].period_start);
   const periodEnd = rows.reduce((a, r) => (r.period_end > a ? r.period_end : a), rows[0].period_end);
-  return { rows, daily, currency, periodStart, periodEnd, columns, skipped, needsPeriod: false };
+  return { rows, daily, currency: currency ?? rowCurrency, periodStart, periodEnd, columns, skipped, needsPeriod: false };
 }
 
 /** Totals for a preview. Reach is not additive across days, so it is only a rough sum. */

@@ -12,14 +12,17 @@ import { monthPeriod } from "@/lib/reports/periods";
 import { requestUploadAction } from "@/lib/actions/content";
 import { importAdMetricsAction } from "@/lib/actions/reports";
 import { putWithProgress } from "@/components/content/uploader";
-import { AD_PLATFORMS, MAX_UPLOAD_BYTES, type AdPlatform } from "@/lib/types";
+import { MAX_UPLOAD_BYTES, type AdPlatform } from "@/lib/types";
 
 const SHOWN_COLUMNS = ["campaign", "day", "starts", "spend", "impressions", "reach", "results", "result_type", "link_clicks", "clicks", "video_views"] as const;
 
 async function readTable(file: File): Promise<Cell[][]> {
   if (/\.csv$/i.test(file.name)) {
     const Papa = (await import("papaparse")).default;
-    const text = await file.text();
+    // Google Ads "Excel CSV" is UTF-16 with tabs; other exports are UTF-8.
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "utf-8";
+    const text = new TextDecoder(encoding).decode(bytes);
     return Papa.parse<Cell[]>(text, { skipEmptyLines: true }).data;
   }
   const { readSheet } = await import("read-excel-file/browser");
@@ -33,12 +36,11 @@ type State =
   | { step: "saving"; file: File; table: Cell[][]; result: ParseResult; month?: string }
   | { step: "done" };
 
-export function ReportImporter({ clientId }: { clientId: string }) {
+export function ReportImporter({ clientId, platform }: { clientId: string; platform: AdPlatform }) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<State>({ step: "idle" });
-  const [platform, setPlatform] = useState<AdPlatform>("meta");
   const [visible, setVisible] = useState(true);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -163,14 +165,6 @@ export function ReportImporter({ clientId }: { clientId: string }) {
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{t.reports.replaceHint}</p>
 
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-xs font-medium">
-                {t.reports.platform}
-                <select value={platform} onChange={(e) => setPlatform(e.target.value as AdPlatform)} className="h-8 rounded-md border border-line bg-panel px-2 text-xs">
-                  {AD_PLATFORMS.map((p) => (
-                    <option key={p} value={p}>{t.reports.platforms[p]}</option>
-                  ))}
-                </select>
-              </label>
               <label className="flex items-center gap-2 text-xs font-medium">
                 <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} className="size-4 accent-[#E31B22]" />
                 {t.reports.shareWithClient}
