@@ -1,30 +1,22 @@
 import type { Metadata } from "next";
-import localFont from "next/font/local";
+import { Montserrat, Tajawal } from "next/font/google";
 import "./globals.css";
 import { getI18n } from "@/lib/i18n/server";
 import { dirFor } from "@/lib/i18n/config";
 import { I18nProvider } from "@/lib/i18n/client";
 
-const montserrat = localFont({
+const montserrat = Montserrat({
   variable: "--font-montserrat",
   display: "swap",
-  src: [
-    { path: "../fonts/Montserrat-Regular.woff2", weight: "400" },
-    { path: "../fonts/Montserrat-Medium.woff2", weight: "500" },
-    { path: "../fonts/Montserrat-SemiBold.woff2", weight: "600" },
-    { path: "../fonts/Montserrat-Bold.woff2", weight: "700" },
-  ],
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const tajawal = localFont({
+const tajawal = Tajawal({
   variable: "--font-tajawal",
   display: "swap",
-  src: [
-    { path: "../fonts/Tajawal-Regular.woff2", weight: "400" },
-    { path: "../fonts/Tajawal-Medium.woff2", weight: "500" },
-    { path: "../fonts/Tajawal-Bold.woff2", weight: "700" },
-    { path: "../fonts/Tajawal-ExtraBold.woff2", weight: "800" },
-  ],
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "700", "800"],
 });
 
 export async function generateMetadata(): Promise<Metadata> {
