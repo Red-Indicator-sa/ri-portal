@@ -8,6 +8,7 @@ import { deleteUserAction, setUserActive } from "@/lib/actions/users";
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
 import { ConfirmSubmit } from "@/components/ui/client";
 import { CreateStaffForm } from "./create-staff-form";
+import { MessageForm } from "./message-form";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -81,6 +82,7 @@ export default async function TeamPage() {
                         </form>
                       </div>
                     )}
+                    {me.is_owner && !isMe && s.is_active && <MessageForm userId={s.id} name={s.full_name} />}
                   </li>
                 );
               })}

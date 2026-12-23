@@ -152,3 +152,31 @@ export async function clientUpdatesPending(clientId: string) {
   for (const r of rows) if (recipientOf(r.profile!)) perUser.set(r.user_id, (perUser.get(r.user_id) ?? 0) + 1);
   return { updates: Math.max(0, ...perUser.values()), unreachable: rows.length > 0 && perUser.size === 0 };
 }
+
+/** A free-text message from an owner to someone on the team, sent from the portal's domain. */
+export function renderMessage(opts: { subject: string; body: string; from: string; locale: Locale }) {
+  const t = getDictionary(opts.locale);
+  const dir = /[\u0600-\u06FF]/.test(opts.body) ? "rtl" : "ltr";
+  const align = dir === "rtl" ? "right" : "left";
+  const linkify = (s: string) => escapeHtml(s).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" style="color:#E31B22">${u}</a>`);
+  const paragraphs = opts.body
+    .trim()
+    .split(/\n{2,}/)
+    .map((p) => `<p style="margin:0 0 14px;font-size:14px;line-height:1.8">${linkify(p).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+  const html = `<!doctype html><html lang="${dir === "rtl" ? "ar" : "en"}" dir="${dir}"><body style="margin:0;background:#f4f4f4;font-family:Tahoma,Arial,sans-serif;color:#111">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:620px;background:#fff;border-radius:16px;overflow:hidden">
+<tr><td style="background:#111;padding:20px 24px;text-align:${align};border-bottom:4px solid #E31B22"><img src="${SITE}/brand/ri-horizontal-${dir === "rtl" ? "ar" : "en"}-white.png" alt="Red Indicator" height="28" style="height:28px"></td></tr>
+<tr><td style="padding:28px 24px 12px;text-align:${align}">${paragraphs}</td></tr>
+<tr><td style="padding:0 24px 24px;text-align:${align}"><a href="${escapeHtml(portalUrl("/dashboard"))}" style="display:inline-block;background:#E31B22;color:#fff;text-decoration:none;font-weight:bold;font-size:14px;padding:10px 18px;border-radius:10px">${escapeHtml(t.emails.open)}</a></td></tr>
+<tr><td style="padding:14px 24px;border-top:1px solid #eee;font-size:11px;color:#999;text-align:${align}">${escapeHtml(t.emails.messageFooter.replace("{name}", opts.from))}</td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject: opts.subject, html, text: opts.body.trim() };
+}
+
+export function staffRecipient(p: { email: string | null; notify_email?: string | null }) {
+  if (p.notify_email) return p.notify_email;
+  if (p.email && !p.email.toLowerCase().endsWith(`@${LOGIN_DOMAIN}`)) return p.email;
+  return null;
+}
