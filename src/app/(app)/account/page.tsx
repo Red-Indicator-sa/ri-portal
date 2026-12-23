@@ -5,7 +5,13 @@ import { isPlaceholderEmail } from "@/lib/data";
 import { setLocale } from "@/lib/actions/session";
 import { Avatar, Badge, Card, CardHeader, PageHeader } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { PasswordForm, ProfileForm } from "./forms";
+import { Trash2 } from "lucide-react";
+import { ConfirmSubmit } from "@/components/ui/client";
+import { fmt } from "@/lib/i18n/config";
+import { createClient } from "@/lib/supabase/server";
+import { MAX_CLIENT_TEAMMATES, listClientTeammates } from "@/lib/client-team";
+import { removeTeammateAction } from "./actions";
+import { AvatarForm, PasswordForm, ProfileForm, TeammateForm } from "./forms";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -15,6 +21,15 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AccountPage() {
   const user = await requireUser();
   const { locale, t } = await getI18n();
+
+  // Clients see and manage the logins of their own account.
+  let team: Awaited<ReturnType<typeof listClientTeammates>> | null = null;
+  if (user.role === "client") {
+    const supabase = await createClient();
+    const { data } = await supabase.from("client_members").select("client_id").eq("user_id", user.id).limit(1).maybeSingle();
+    if (data) team = await listClientTeammates(data.client_id as string);
+  }
+  const invited = team?.filter((m) => m.addedByClient).length ?? 0;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -41,6 +56,10 @@ export default async function AccountPage() {
       <div className="grid gap-6 md:grid-cols-2">
         <div className="space-y-6">
           <Card>
+            <CardHeader title={t.account.photo} />
+            <AvatarForm name={user.full_name} src={user.avatar_url} />
+          </Card>
+          <Card>
             <CardHeader title={t.account.profile} />
             <ProfileForm profile={user} showJobTitle={user.role !== "client"} />
           </Card>
@@ -64,10 +83,50 @@ export default async function AccountPage() {
             </form>
           </Card>
         </div>
-        <Card className="self-start">
-          <CardHeader title={t.account.changePassword} />
-          <PasswordForm />
-        </Card>
+        <div className="space-y-6">
+          <Card className="self-start">
+            <CardHeader title={t.account.changePassword} />
+            <PasswordForm />
+          </Card>
+          {team && (
+            <Card>
+              <CardHeader title={t.account.team} description={`${t.account.teamHint} ${fmt(t.account.teamCount, { count: invited })}`} />
+              <ul className="divide-y divide-line border-t border-line">
+                {team.map((m) => (
+                  <li key={m.id} className="flex items-center gap-3 px-5 py-3">
+                    <Avatar name={m.full_name || "?"} size={36} color={m.id === user.id ? "#E31B22" : "#111111"} src={m.avatar_url} />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-2 truncate text-sm font-semibold">
+                        {m.full_name}
+                        {m.id === user.id && <Badge>{t.account.teamYou}</Badge>}
+                        {!m.is_active && <Badge tone="amber">{t.users.disabled}</Badge>}
+                      </p>
+                      <p className="truncate text-xs text-muted">
+                        {m.username && <span className="ltr-text">@{m.username}</span>}
+                        {!m.addedByClient && m.id !== user.id && <> · {t.account.teamByAgency}</>}
+                      </p>
+                    </div>
+                    {m.addedByClient && m.id !== user.id && (
+                      <form action={removeTeammateAction}>
+                        <input type="hidden" name="user_id" value={m.id} />
+                        <ConfirmSubmit
+                          variant="ghost"
+                          size="sm"
+                          message={fmt(t.account.teamRemoveConfirm, { name: m.full_name })}
+                          title={t.account.teamRemove}
+                          aria-label={t.account.teamRemove}
+                        >
+                          <Trash2 size={15} />
+                        </ConfirmSubmit>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <TeammateForm disabled={invited >= MAX_CLIENT_TEAMMATES} />
+            </Card>
+          )}
+        </div>
       </div>
     </div>
   );

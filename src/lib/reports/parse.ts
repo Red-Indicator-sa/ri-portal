@@ -51,12 +51,12 @@ const FIELDS: { field: Field; exact?: string[]; prefix?: string[] }[] = [
   { field: "adset", exact: ["ad set name", "ad set", "ad group", "ad group name", "ad squad name", "اسم المجموعة الإعلانية", "اسم مجموعة الإعلانات", "المجموعة الإعلانية", "مجموعة الإعلانات"] },
   { field: "ad", exact: ["ad name", "ad", "اسم الإعلان", "الإعلان"] },
   // Dates
-  { field: "day", exact: ["day", "date", "by day", "start time", "اليوم", "التاريخ", "حسب اليوم"] },
+  { field: "day", exact: ["day", "date", "by day", "start time", "start date (in utc)", "date (in utc)", "start date", "اليوم", "التاريخ", "حسب اليوم"] },
   { field: "starts", exact: ["reporting starts", "بداية التقرير", "تاريخ بدء التقرير", "بدء إعداد التقارير", "بدء التقرير"] },
   { field: "ends", exact: ["reporting ends", "نهاية التقرير", "تاريخ انتهاء التقرير", "انتهاء إعداد التقارير", "انتهاء التقرير"] },
   // Money
-  { field: "spend", exact: ["cost", "spend", "amount spent", "total cost", "التكلفة", "الإنفاق", "التكلفة الإجمالية"], prefix: ["amount spent", "spend (", "cost (", "المبلغ الذي تم إنفاقه", "المبلغ المنفق", "المبلغ المُنفق", "المبلغ الذي تم صرفه", "التكلفة ("] },
-  { field: "currency", exact: ["currency code", "currency", "رمز العملة", "العملة"] },
+  { field: "spend", exact: ["cost", "spend", "amount spent", "total cost", "total spent", "billed charges", "التكلفة", "الإنفاق", "التكلفة الإجمالية"], prefix: ["amount spent", "spend (", "cost (", "المبلغ الذي تم إنفاقه", "المبلغ المنفق", "المبلغ المُنفق", "المبلغ الذي تم صرفه", "التكلفة ("] },
+  { field: "currency", exact: ["currency code", "currency", "currency (in utc)", "رمز العملة", "العملة"] },
   // Delivery
   { field: "impressions", exact: ["impressions", "impr.", "paid impressions", "مرات الظهور", "الظهور", "مرات الظهور المدفوعة"] },
   { field: "reach", exact: ["reach", "مدى الوصول", "الوصول", "الأشخاص الذين تم الوصول إليهم"] },
@@ -65,7 +65,7 @@ const FIELDS: { field: Field; exact?: string[]; prefix?: string[] }[] = [
   { field: "results", exact: ["results", "result", "النتائج", "النتيجة"] },
   { field: "conversions", exact: ["conversions", "all conv.", "conversion", "الإحالات الناجحة", "التحويلات", "كل الإحالات الناجحة"] },
   // Clicks
-  { field: "link_clicks", exact: ["link clicks", "clicks (destination)", "swipe ups", "النقرات على الرابط", "نقرات الرابط", "النقرات على الروابط", "النقرات (الوجهة)"] },
+  { field: "link_clicks", exact: ["link clicks", "clicks (destination)", "swipe ups", "clicks to landing page", "url clicks", "landing page clicks", "النقرات على الرابط", "نقرات الرابط", "النقرات على الروابط", "النقرات (الوجهة)"] },
   { field: "clicks", exact: ["clicks (all)", "clicks", "النقرات (الكل)", "النقرات (الكل)", "النقرات (كلها)", "النقرات"] },
   { field: "video_views", exact: ["thruplays", "thruplay", "video views", "views", "عمليات تشغيل thruplay", "مرات تشغيل thruplay", "3-second video plays", "video plays", "مرات تشغيل الفيديو لمدة 3 ثوانٍ", "مرات تشغيل الفيديو", "مشاهدات الفيديو", "المشاهدات"] },
   { field: "leads", exact: ["leads", "العملاء المحتملون", "عملاء محتملون"] },

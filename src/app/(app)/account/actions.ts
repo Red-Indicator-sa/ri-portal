@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth";
 import { getI18n } from "@/lib/i18n/server";
 import type { FormState } from "@/lib/types";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createUser, echo, readNewUser } from "@/lib/users-core";
+import { MAX_CLIENT_TEAMMATES, listClientTeammates } from "@/lib/client-team";
 
 export async function updateProfile(_prev: FormState, formData: FormData): Promise<FormState> {
   const me = await requireUser();
@@ -45,4 +48,66 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
   const { error } = await supabase.auth.updateUser({ password: next });
   if (error) return { error: error.code === "weak_password" ? t.users.weakPassword : t.common.unexpectedError };
   return { ok: true, message: t.account.passwordChanged };
+}
+
+// ----------------------------------------------------------------------------
+// Profile picture
+// ----------------------------------------------------------------------------
+const AVATAR_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
+export async function updateAvatarAction(dataUrl: string | null): Promise<{ ok: boolean; error?: string }> {
+  const me = await requireUser();
+  const { t } = await getI18n();
+  if (dataUrl !== null && (!AVATAR_RE.test(dataUrl) || dataUrl.length > 200000)) return { ok: false, error: t.account.photoInvalid };
+  const supabase = await createClient();
+  const { error } = await supabase.from("profiles").update({ avatar_url: dataUrl }).eq("id", me.id);
+  if (error) return { ok: false, error: t.common.unexpectedError };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+// ----------------------------------------------------------------------------
+// Client teammates: a client can give up to 2 colleagues their own login.
+// ----------------------------------------------------------------------------
+async function myClientAccount() {
+  const me = await requireUser();
+  if (me.role !== "client") return null;
+  const supabase = await createClient();
+  const { data } = await supabase.from("client_members").select("client_id").eq("user_id", me.id).limit(1).maybeSingle();
+  return data ? { me, clientId: data.client_id as string } : null;
+}
+
+export async function addTeammateAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { t } = await getI18n();
+  const ctx = await myClientAccount();
+  if (!ctx) return { error: t.common.unexpectedError };
+  const admin = createAdminClient();
+
+  const team = await listClientTeammates(ctx.clientId);
+  if (team.filter((m) => m.addedByClient).length >= MAX_CLIENT_TEAMMATES) return { error: t.account.teamFull };
+
+  const input = readNewUser(formData, "client");
+  input.email = "";
+  const result = await createUser(input, t);
+  if (!result.id) return { error: result.error, fieldErrors: result.fieldErrors, values: echo(input) };
+
+  const { error } = await admin.from("client_members").insert({ client_id: ctx.clientId, user_id: result.id, added_by: ctx.me.id });
+  if (error) {
+    // Over the limit (checked again by the database) or another failure: undo the login.
+    await admin.auth.admin.deleteUser(result.id);
+    return { error: error.code === "23514" ? t.account.teamFull : t.common.unexpectedError };
+  }
+  revalidatePath("/account");
+  return { ok: true, message: t.users.created };
+}
+
+export async function removeTeammateAction(formData: FormData) {
+  const ctx = await myClientAccount();
+  const userId = String(formData.get("user_id") ?? "");
+  if (!ctx || !userId || userId === ctx.me.id) return;
+  const team = await listClientTeammates(ctx.clientId);
+  // Clients can only remove teammates that a client added, never the agency's logins.
+  if (!team.some((m) => m.id === userId && m.addedByClient)) return;
+  await createAdminClient().auth.admin.deleteUser(userId);
+  revalidatePath("/account");
 }

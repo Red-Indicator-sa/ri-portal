@@ -7,8 +7,8 @@ import type { Granularity } from "./periods";
 type Search = Record<string, string | string[] | undefined>;
 export type PlatformTab = AdPlatform | "all";
 
-/** Main platforms always get a tab; the others only once they have numbers. */
-const MAIN: AdPlatform[] = ["meta", "google", "tiktok", "snapchat"];
+/** Every platform always gets a tab; "other" only once it has numbers. */
+const MAIN: AdPlatform[] = ["meta", "google", "tiktok", "snapchat", "x", "linkedin"];
 
 /** Reads ?platform=&view=month|week&period=… and loads the dashboard for one client. */
 export async function loadDashboard(clientId: string, sp: Search, opts: { sharedOnly?: boolean } = {}) {
