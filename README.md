@@ -59,6 +59,7 @@ npm run dev                    # http://localhost:3000
 | `NEXT_PUBLIC_SUPABASE_URL` | Browser and server |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Browser and server (safe to expose; RLS protects data) |
 | `SUPABASE_SECRET_KEY` | Server only: creating users, username lookup at sign-in |
+| `PORTAL_ACCESS_KEY` | Hidden link. When set, every page answers 404 until the visitor opens `/k/<key>` once on that device. |
 | `PORTAL_LOGIN_EMAIL_DOMAIN` | Users created with a username only get a login address on this domain. No mail is sent to it. |
 
 The legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` names also work.
