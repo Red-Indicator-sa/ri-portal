@@ -11,7 +11,7 @@ import { fmt } from "@/lib/i18n/config";
 import { createClient } from "@/lib/supabase/server";
 import { MAX_CLIENT_TEAMMATES, listClientTeammates } from "@/lib/client-team";
 import { removeTeammateAction } from "./actions";
-import { AvatarForm, PasswordForm, ProfileForm, TeammateForm } from "./forms";
+import { AvatarForm, NotifyForm, PasswordForm, ProfileForm, TeammateForm } from "./forms";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -62,6 +62,14 @@ export default async function AccountPage() {
           <Card>
             <CardHeader title={t.account.profile} />
             <ProfileForm profile={user} showJobTitle={user.role !== "client"} />
+          </Card>
+          <Card>
+            <CardHeader title={t.account.notifyTitle} description={t.account.notifyHint} />
+            <NotifyForm
+              email={user.notify_email ?? ""}
+              on={user.email_notifications ?? true}
+              loginEmail={user.email && !user.email.endsWith(`@${process.env.PORTAL_LOGIN_EMAIL_DOMAIN || "users.red-indicator.com"}`) ? user.email : null}
+            />
           </Card>
           <Card>
             <CardHeader title={t.account.language} />

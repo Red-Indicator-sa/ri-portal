@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { emailStaffAfter } from "@/lib/notify-email";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff, requireUser } from "@/lib/auth";
@@ -82,7 +83,7 @@ export async function saveContractAction(
 }
 
 export async function acknowledgeContractAction(formData: FormData) {
-  await requireUser();
+  const me = await requireUser();
   const id = String(formData.get("id") ?? "");
   if (!UUID.test(id)) return;
   const supabase = await createClient();
@@ -90,6 +91,7 @@ export async function acknowledgeContractAction(formData: FormData) {
   const { error } = await supabase.rpc("acknowledge_contract", { p_contract_id: id });
   if (error) console.error("acknowledge contract failed", error);
   if (data) revalidate(data.client_id);
+  emailStaffAfter(me);
 }
 
 export async function deleteContractAction(formData: FormData) {

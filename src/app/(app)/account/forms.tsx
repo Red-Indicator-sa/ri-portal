@@ -8,7 +8,7 @@ import { Avatar, Button, Field, Input } from "@/components/ui";
 import { FormMessage, PasswordInput, SubmitButton } from "@/components/ui/client";
 import { useI18n } from "@/lib/i18n/client";
 import type { Profile } from "@/lib/types";
-import { addTeammateAction, changePassword, updateAvatarAction, updateProfile } from "./actions";
+import { addTeammateAction, changePassword, updateAvatarAction, updateNotifyAction, updateProfile } from "./actions";
 
 export function ProfileForm({ profile, showJobTitle }: { profile: Profile; showJobTitle: boolean }) {
   const { t } = useI18n();
@@ -173,6 +173,33 @@ export function TeammateForm({ disabled }: { disabled: boolean }) {
         <SubmitButton pendingLabel={t.common.saving}>
           <UserPlus size={15} />
           {t.account.teamAdd}
+        </SubmitButton>
+      </div>
+    </form>
+  );
+}
+
+export function NotifyForm({ email, on, loginEmail }: { email: string; on: boolean; loginEmail: string | null }) {
+  const { t } = useI18n();
+  const [state, action] = useActionState(updateNotifyAction, null);
+  return (
+    <form action={action} className="space-y-4 p-5">
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input type="checkbox" name="email_notifications" defaultChecked={on} className="size-4 accent-[#E31B22]" />
+        {t.account.notifyOn}
+      </label>
+      <Field
+        label={t.account.notifyEmail}
+        htmlFor="notify_email"
+        error={state?.fieldErrors?.notify_email}
+        hint={loginEmail ? t.account.notifyEmailHint.replace("{email}", loginEmail) : t.account.notifyEmailRequired}
+      >
+        <Input id="notify_email" name="notify_email" type="email" dir="ltr" defaultValue={email} placeholder={loginEmail ?? "name@company.com"} />
+      </Field>
+      <FormMessage state={state} />
+      <div className="flex justify-end">
+        <SubmitButton variant="dark" pendingLabel={t.common.saving}>
+          {t.common.save}
         </SubmitButton>
       </div>
     </form>

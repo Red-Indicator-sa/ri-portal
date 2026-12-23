@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { emailStaffAfter } from "@/lib/notify-email";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireStaff, requireUser } from "@/lib/auth";
@@ -78,11 +79,12 @@ export async function createRequestAction(_prev: FormState, fd: FormData): Promi
     return { error: t.common.unexpectedError, values };
   }
   revalidate(clientId);
+  emailStaffAfter(me);
   return { ok: true, message: t.requests.sent };
 }
 
 export async function cancelRequestAction(fd: FormData) {
-  await requireUser();
+  const me = await requireUser();
   const id = String(fd.get("id") ?? "");
   if (!UUID.test(id)) return;
   const supabase = await createClient();
@@ -90,6 +92,7 @@ export async function cancelRequestAction(fd: FormData) {
   const { error } = await supabase.rpc("cancel_request", { p_request_id: id });
   if (error) console.error("cancel request failed", error);
   if (data) revalidate(data.client_id);
+  emailStaffAfter(me);
 }
 
 /** Staff answer: accept (a meeting needs its confirmed time), decline, or mark done. */
@@ -163,7 +166,7 @@ export async function requestToPlanAction(fd: FormData) {
 
 /** The client accepts a proposed meeting time, or suggests another one. */
 export async function replyMeetingAction(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireUser();
+  const me = await requireUser();
   const { t } = await getI18n();
   const id = String(fd.get("id") ?? "");
   const accept = fd.get("decision") === "accept";
@@ -187,5 +190,6 @@ export async function replyMeetingAction(_prev: FormState, fd: FormData): Promis
     return { error: t.common.unexpectedError };
   }
   if (req) revalidate(req.client_id);
+  emailStaffAfter(me);
   return { ok: true };
 }

@@ -111,3 +111,23 @@ export async function removeTeammateAction(formData: FormData) {
   await createAdminClient().auth.admin.deleteUser(userId);
   revalidatePath("/account");
 }
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+export async function updateNotifyAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const me = await requireUser();
+  const { t } = await getI18n();
+  const email = String(formData.get("notify_email") ?? "").trim().toLowerCase();
+  const on = formData.get("email_notifications") === "on";
+  if (email && (email.length > 254 || !EMAIL_RE.test(email))) {
+    return { error: t.account.notifyEmailInvalid, fieldErrors: { notify_email: t.account.notifyEmailInvalid } };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.from("profiles").update({ notify_email: email || null, email_notifications: on }).eq("id", me.id);
+  if (error) {
+    console.error("update notify failed", error);
+    return { error: t.common.unexpectedError };
+  }
+  revalidatePath("/account");
+  return { ok: true, message: t.common.saved };
+}

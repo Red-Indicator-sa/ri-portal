@@ -22,6 +22,8 @@ import { dashboardHref, loadDashboard, platformHref, type PlatformTab } from "@/
 import { listContracts } from "@/lib/contracts";
 import { ContractsCard } from "@/components/contracts/contracts-card";
 import { listPlan } from "@/lib/plan";
+import { clientUpdatesPending } from "@/lib/notify-email";
+import { SendUpdatesButton } from "@/components/app/send-updates";
 import { listRequests } from "@/lib/requests";
 import { RequestList } from "@/components/requests/request-list";
 import { RequestForm } from "@/components/requests/forms";
@@ -52,6 +54,8 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
 
   const base = `/clients/${client.id}`;
   const clientRequests = await listRequests({ clientId: client.id });
+  const canEditClient = isAdmin || client.client_members.some((m) => m.user_id === user.id);
+  const pendingEmail = canEditClient ? await clientUpdatesPending(client.id) : { updates: 0, unreachable: false };
   const openRequests = clientRequests.filter((r) => r.status === "open").length;
   const website = client.website && /^https?:\/\//.test(client.website) ? client.website : null;
 
@@ -75,7 +79,8 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-start gap-2">
+          {canEditClient && <SendUpdatesButton clientId={client.id} updates={pendingEmail.updates} unreachable={pendingEmail.unreachable} />}
           <ButtonLink href={`/portal?client=${client.id}`} variant="secondary">
             <Eye size={16} />
             {t.clientPage.previewPortal}

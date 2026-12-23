@@ -12,7 +12,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const user = await getCurrentUser();
-  if (user) redirect(homeFor(user.role));
+  const sp = await searchParams;
+  const wanted = typeof sp.next === "string" && sp.next.startsWith("/") && !sp.next.startsWith("//") && !sp.next.startsWith("/\\") ? sp.next : null;
+  if (user) redirect(wanted && (user.role !== "client" || /^\/(portal|account|notifications)/.test(wanted)) ? wanted : homeFor(user.role));
 
   const { locale, t } = await getI18n();
   const { next } = await searchParams;

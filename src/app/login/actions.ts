@@ -49,6 +49,6 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   (await cookies()).set(LOCALE_COOKIE, profile.locale, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
 
   const next = safeNext(formData.get("next"));
-  const allowedNext = next && (profile.role !== "client" || next.startsWith("/portal") || next.startsWith("/account"));
+  const allowedNext = next && (profile.role !== "client" || next.startsWith("/portal") || next.startsWith("/account") || next.startsWith("/notifications"));
   redirect(allowedNext ? next : homeFor(profile.role));
 }

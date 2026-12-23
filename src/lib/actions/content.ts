@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { emailStaffAfter } from "@/lib/notify-email";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -306,6 +307,7 @@ export async function attachClientFileAction(
   }
   revalidatePath(`/clients/${clientId}`);
   revalidatePath("/portal", "layout");
+  emailStaffAfter(me);
   return { ok: true };
 }
 
@@ -354,6 +356,7 @@ export async function addCommentAction(_prev: FormState, formData: FormData): Pr
   }
   revalidatePath(`/content/${postId}`);
   revalidatePath(`/portal/content/${postId}`);
+  emailStaffAfter(me);
   return { ok: true };
 }
 
@@ -379,5 +382,6 @@ export async function reviewPostAction(_prev: FormState, formData: FormData): Pr
   revalidatePath(`/content/${postId}`);
   revalidatePath("/content");
   revalidatePath("/dashboard");
+  emailStaffAfter(me);
   return { ok: true };
 }

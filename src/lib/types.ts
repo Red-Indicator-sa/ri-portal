@@ -14,6 +14,8 @@ export type Profile = {
   locale: "ar" | "en";
   is_active: boolean;
   is_owner?: boolean;
+  notify_email?: string | null;
+  email_notifications?: boolean;
   created_at: string;
 };
 

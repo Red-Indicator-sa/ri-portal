@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { emailStaffAfter } from "@/lib/notify-email";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -163,7 +164,7 @@ export async function startProductionAction(fd: FormData) {
 
 /** Client review of one idea. */
 export async function reviewPlanItemAction(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireUser();
+  const me = await requireUser();
   const { t } = await getI18n();
   const id = String(fd.get("id") ?? "");
   const decision = String(fd.get("decision") ?? "");
@@ -178,12 +179,13 @@ export async function reviewPlanItemAction(_prev: FormState, fd: FormData): Prom
     return { error: t.common.unexpectedError };
   }
   if (item) revalidate(item.client_id);
+  emailStaffAfter(me);
   return { ok: true };
 }
 
 /** Client approves every idea still waiting in the month. */
 export async function approveAllPlanAction(fd: FormData) {
-  await requireUser();
+  const me = await requireUser();
   const clientId = String(fd.get("client_id") ?? "");
   const month = String(fd.get("month") ?? "");
   if (!UUID.test(clientId) || !MONTH.test(month)) return;
@@ -199,6 +201,7 @@ export async function approveAllPlanAction(fd: FormData) {
     if (error) console.error("approve all failed", error);
   }
   revalidate(clientId);
+  emailStaffAfter(me);
 }
 
 /** Rows parsed from an Excel or CSV sheet in the browser. */

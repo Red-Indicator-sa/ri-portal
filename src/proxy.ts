@@ -18,8 +18,10 @@ function accessGate(request: NextRequest): NextResponse | null {
   if (path.startsWith("/k/")) {
     if (path.slice(3) !== key) return notFound();
     const url = request.nextUrl.clone();
+    // Email links carry ?next= so the hidden link can take people straight to the page.
+    const next = request.nextUrl.searchParams.get("next") ?? "";
     url.pathname = "/login";
-    url.search = "";
+    url.search = next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? `?next=${encodeURIComponent(next)}` : "";
     const res = NextResponse.redirect(url);
     res.cookies.set(ACCESS_COOKIE, key, {
       httpOnly: true,
