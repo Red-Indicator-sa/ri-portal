@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BarChart3, CalendarDays, ChevronLeft, ExternalLink, Eye, Pencil, Plus } from "lucide-react";
+import { BarChart3, CalendarDays, ChevronLeft, ExternalLink, Eye, FileDown, Pencil, Plus } from "lucide-react";
 import { requireStaff } from "@/lib/auth";
 import { getI18n } from "@/lib/i18n/server";
 import { fmt, formatDate, formatMoney } from "@/lib/i18n/config";
@@ -389,13 +389,27 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
     const imports = platform === "all" ? allImports : allImports.filter((i) => i.platform === platform);
     return (
       <div className="space-y-5">
-        <PlatformTabs
-          tabs={tabs}
-          active={platform}
-          withData={withData}
-          t={t}
-          hrefFor={(p) => platformHref(base, { tab: "reports" }, p as PlatformTab, gran, typeof sp.period === "string" ? sp.period : undefined)}
-        />
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <PlatformTabs
+              tabs={tabs}
+              active={platform}
+              withData={withData}
+              t={t}
+              hrefFor={(p) => platformHref(base, { tab: "reports" }, p as PlatformTab, gran, typeof sp.period === "string" ? sp.period : undefined)}
+            />
+          </div>
+          <a
+            href={`/report/${client!.id}?view=${gran}&period=${data.period.key}&platform=${platform}`}
+            target="_blank"
+            rel="noopener"
+            title={t.report.downloadHint}
+            className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-line bg-panel px-3.5 py-2 text-xs font-semibold text-ink hover:border-brand hover:text-brand"
+          >
+            <FileDown size={15} />
+            {t.report.download}
+          </a>
+        </div>
         <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
           <div className="min-w-0">
             <AdDashboard
