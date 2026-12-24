@@ -15,6 +15,7 @@ import {
 import type { Dictionary } from "@/lib/i18n/en";
 import type { Derived, getAdDashboard } from "@/lib/reports/data";
 import type { Granularity, Period } from "@/lib/reports/periods";
+import { resultKey } from "@/lib/reports/result-types";
 
 type Data = Awaited<ReturnType<typeof getAdDashboard>>;
 
@@ -162,28 +163,8 @@ function formatValue(v: number | null, kind: (typeof KPIS)[number]["kind"], curr
 /** Maps Meta's result indicator (e.g. "actions:link_click") to a readable name. */
 export function resultLabel(raw: string | null | undefined, t: Dictionary) {
   if (!raw) return "";
-  const s = raw.toLowerCase();
-  const map = t.reports.resultTypes;
-  const keys: [string, keyof typeof map][] = [
-    ["landing_page_view", "landing_page_view"],
-    ["link_click", "link_click"],
-    ["messaging", "messaging"],
-    ["lead", "lead"],
-    ["purchase", "purchase"],
-    ["add_to_cart", "add_to_cart"],
-    ["thruplay", "thruplay"],
-    ["video", "video"],
-    ["post_engagement", "post_engagement"],
-    ["like", "page_like"],
-    ["follow", "follow"],
-    ["profile_visit", "profile_visit"],
-    ["app_install", "app_install"],
-    ["impression", "impressions"],
-    ["conversion", "conversions"],
-    ["reach", "reach"],
-  ];
-  const hit = keys.find(([k]) => s.includes(k));
-  return hit ? map[hit[1]] : raw;
+  const key = resultKey(raw);
+  return key ? t.reports.resultTypes[key] : raw;
 }
 
 function Delta({ now, before, lowerIsBetter, t, gran }: { now: number | null; before: number | null; lowerIsBetter?: boolean; t: Dictionary; gran: Granularity }) {
@@ -463,6 +444,7 @@ export function AdDashboard({
   hrefFor,
   emptyText,
   emptyHint,
+  goals,
 }: {
   data: Data;
   gran: Granularity;
@@ -472,6 +454,7 @@ export function AdDashboard({
   hrefFor: (gran: Granularity, key?: string) => string;
   emptyText: string;
   emptyHint?: string;
+  goals?: React.ReactNode;
 }) {
   return (
     <div className="space-y-6">
@@ -485,6 +468,7 @@ export function AdDashboard({
       {data.current.hasData ? (
         <>
           <Kpis data={data} currency={currency} locale={locale} t={t} gran={gran} />
+          {goals}
           <ByPlatform data={data} currency={currency} locale={locale} t={t} />
           <Charts data={data} gran={gran} currency={currency} locale={locale} t={t} />
           <Campaigns data={data} currency={currency} locale={locale} t={t} />

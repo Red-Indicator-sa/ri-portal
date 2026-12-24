@@ -5,6 +5,8 @@ import { resolvePortalClient, portalHref } from "@/lib/portal";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { PreviewBanner } from "@/components/portal/preview-banner";
 import { AdDashboard, PlatformTabs } from "@/components/reports/dashboard";
+import { goalsOf } from "@/lib/health";
+import { GoalsPanel, goalLabel } from "@/components/reports/goals";
 import { dashboardHref, loadDashboard, platformHref, type PlatformTab } from "@/lib/reports/view";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -69,6 +71,11 @@ export default async function PortalReportsPage({ searchParams }: PageProps<"/po
         t={t}
         hrefFor={dashboardHref(base, { platform })}
         emptyText={t.reports.noDataClient}
+        goals={
+                gran === "month" && (platform === "all" || withData.length <= 1) ? (
+                  <GoalsPanel goals={goalsOf(client, data.current, data.period, data.latest, data.campaigns)} currency={currency} locale={locale} t={t} label={goalLabel(client, t)} />
+                ) : undefined
+              }
       />
     </>
   );

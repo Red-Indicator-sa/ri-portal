@@ -8,6 +8,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin, requireStaff } from "@/lib/auth";
 import { getI18n } from "@/lib/i18n/server";
+import { RESULT_KEYS } from "@/lib/reports/result-types";
 import { CLIENT_STATUSES, type FormState } from "@/lib/types";
 
 const optionalText = z
@@ -25,6 +26,10 @@ const clientSchema = z.object({
   status: z.enum(CLIENT_STATUSES as [string, ...string[]]),
   contract_start: optionalText,
   monthly_budget: optionalText.transform((v) => (v === null ? null : Number(v))).refine((v) => v === null || (Number.isFinite(v) && v >= 0)),
+  target_results: optionalText.transform((v) => (v === null ? null : Math.round(Number(v)))).refine((v) => v === null || (Number.isFinite(v) && v > 0)),
+  target_cpr: optionalText.transform((v) => (v === null ? null : Number(v))).refine((v) => v === null || (Number.isFinite(v) && v > 0)),
+  target_label: optionalText.refine((v) => v === null || v.length <= 60),
+  target_result_type: optionalText.refine((v) => v === null || (RESULT_KEYS as readonly string[]).includes(v)),
   currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/),
   contact_name: optionalText,
   contact_email: optionalText,

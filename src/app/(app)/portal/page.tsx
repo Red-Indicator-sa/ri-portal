@@ -14,6 +14,10 @@ import { ActivityFeed, ClientLogo, StatusBadge, clientName } from "@/components/
 import { cn } from "@/lib/cn";
 import { listFiles, postCounts } from "@/lib/content";
 import { portalHref } from "@/lib/portal";
+import { clientWaiting } from "@/lib/queue";
+import { goalsOf } from "@/lib/health";
+import { GoalsPanel, goalLabel } from "@/components/reports/goals";
+import { formatRelative } from "@/lib/i18n/config";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -53,6 +57,8 @@ export default async function PortalPage({ searchParams }: PageProps<"/portal">)
     upcomingMeetings(client.id),
   ]);
   const keep = isPreview || myClients.length > 1;
+  const waiting = await clientWaiting(client.id, (path) => portalHref(path, client.id, keep));
+  const goals = goalsOf(client, report.data.current, report.data.period, report.data.latest, report.data.campaigns);
 
   return (
     <>
@@ -120,6 +126,34 @@ export default async function PortalPage({ searchParams }: PageProps<"/portal">)
           <p className="mt-2 text-lg font-bold tabular-nums">{formatMoney(client.monthly_budget, client.currency, locale) || "—"}</p>
         </Card>
       </div>
+
+      {waiting.length > 0 && (
+        <Card className="mb-6 border-amber-300 ring-2 ring-amber-100">
+          <CardHeader title={`${t.waiting.title} · ${waiting.length}`} description={t.waiting.subtitle} />
+          <ul className="divide-y divide-line">
+            {waiting.slice(0, 6).map((w) => (
+              <li key={w.key}>
+                <Link href={w.href} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-canvas/60">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-amber-50 text-amber-700">
+                    {w.kind === "post" ? <CalendarDays size={16} /> : w.kind === "idea" ? <Lightbulb size={16} /> : <CalendarClock size={16} />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{w.title}</p>
+                    <p className="text-xs text-muted">
+                      {t.waiting[w.kind as "post" | "idea" | "meeting"]} · {formatRelative(w.at, locale, t.time.justNow)}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white">{t.waiting.review}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {report.data.current.hasData && (
+        <GoalsPanel goals={goals} currency={report.currency} locale={locale} t={t} label={goalLabel(client, t)} compact className="mb-6" />
+      )}
 
       <Card className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-4 p-5">

@@ -13,6 +13,8 @@ import { loadDashboard } from "@/lib/reports/view";
 import { loadReportExtras, type ReportExtras } from "@/lib/reports/extras";
 import { PLATFORM_COLOR, periodLabel, resultLabel } from "@/components/reports/dashboard";
 import { ClientLogo, clientName } from "@/components/app/bits";
+import { goalsOf } from "@/lib/health";
+import { GoalsPanel, goalLabel, hasGoals } from "@/components/reports/goals";
 import { PrintButton } from "@/components/reports/print-button";
 import { cn } from "@/lib/cn";
 import "./report.css";
@@ -107,6 +109,12 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/r
           <>
             <Summary data={data} gran={gran} currency={currency} locale={locale} t={t} />
             <Kpis data={data} gran={gran} currency={currency} locale={locale} t={t} />
+            {gran === "month" && (platform === "all" || dash.withData.length <= 1) && hasGoals(goalsOf(client, data.current, data.period, data.latest, data.campaigns)) && (
+              <div className="avoid-break">
+                <SectionTitle>{t.goals.title}</SectionTitle>
+                <GoalsPanel goals={goalsOf(client, data.current, data.period, data.latest, data.campaigns)} currency={currency} locale={locale} t={t} label={goalLabel(client, t)} className="block-card shadow-none" />
+              </div>
+            )}
             <Platforms data={data} currency={currency} locale={locale} t={t} />
             <Trend data={data} gran={gran} currency={currency} locale={locale} t={t} />
             <Campaigns data={data} currency={currency} locale={locale} t={t} />

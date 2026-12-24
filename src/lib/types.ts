@@ -30,6 +30,10 @@ export type Client = {
   status: ClientStatus;
   contract_start: string | null;
   monthly_budget: number | null;
+  target_results: number | null;
+  target_cpr: number | null;
+  target_label: string | null;
+  target_result_type: string | null;
   currency: string;
   contact_name: string | null;
   contact_email: string | null;

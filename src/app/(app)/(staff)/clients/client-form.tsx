@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { Card, CardHeader, Field, Input, Select, ButtonLink } from "@/components/ui";
 import { FormMessage, PasswordInput, SubmitButton } from "@/components/ui/client";
+import { RESULT_KEYS } from "@/lib/reports/result-types";
 import { useI18n } from "@/lib/i18n/client";
 import { CLIENT_STATUSES, type Client, type FormState } from "@/lib/types";
 
@@ -86,6 +87,31 @@ export function ClientForm({ action, client, cancelHref }: { action: Action; cli
                 </option>
               ))}
             </Select>
+          </Field>
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader title={t.clients.sectionTargets} description={t.clients.targetsHint} />
+        <div className="grid gap-5 p-5 sm:grid-cols-2">
+          <Field label={t.clients.targetType} htmlFor="target_result_type" optional={t.common.optional} hint={t.clients.targetTypeHint}>
+            <Select id="target_result_type" name="target_result_type" defaultValue={client?.target_result_type ?? ""}>
+              <option value="">{t.clients.targetTypeAll}</option>
+              {RESULT_KEYS.map((k) => (
+                <option key={k} value={k}>
+                  {t.reports.resultTypes[k]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t.clients.targetResults} htmlFor="target_results" optional={t.common.optional}>
+            <Input id="target_results" name="target_results" type="number" min="1" step="1" inputMode="numeric" dir="ltr" defaultValue={client?.target_results ?? ""} />
+          </Field>
+          <Field label={t.clients.targetCpr} htmlFor="target_cpr" optional={t.common.optional}>
+            <Input id="target_cpr" name="target_cpr" type="number" min="0.01" step="0.01" inputMode="decimal" dir="ltr" defaultValue={client?.target_cpr ?? ""} />
+          </Field>
+          <Field label={t.clients.targetLabel} htmlFor="target_label" optional={t.common.optional}>
+            <Input id="target_label" name="target_label" maxLength={60} placeholder={t.clients.targetLabelPlaceholder} defaultValue={client?.target_label ?? ""} />
           </Field>
         </div>
       </Card>

@@ -18,6 +18,8 @@ import { AdDashboard, PlatformTabs } from "@/components/reports/dashboard";
 import { ReportImporter } from "@/components/reports/importer";
 import { ImportsList } from "@/components/reports/imports-list";
 import { listImports } from "@/lib/reports/data";
+import { goalsOf } from "@/lib/health";
+import { GoalsPanel, goalLabel } from "@/components/reports/goals";
 import { dashboardHref, loadDashboard, platformHref, type PlatformTab } from "@/lib/reports/view";
 import { listContracts } from "@/lib/contracts";
 import { ContractsCard } from "@/components/contracts/contracts-card";
@@ -421,6 +423,11 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/c
               hrefFor={dashboardHref(base, { tab: "reports", platform })}
               emptyText={t.reports.noData}
               emptyHint={platform === "all" ? t.reports.pickPlatform : t.reports.noDataHint}
+              goals={
+                gran === "month" && (platform === "all" || withData.length <= 1) ? (
+                  <GoalsPanel goals={goalsOf(client!, data.current, data.period, data.latest, data.campaigns)} currency={currency} locale={locale} t={t} label={goalLabel(client!, t)} />
+                ) : undefined
+              }
             />
           </div>
           <div className="space-y-6">
